@@ -1,0 +1,12 @@
+{
+  "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+  "firewall_rules": [
+    {
+      "name": "cde-https-from-approved-network",
+      "direction": "inbound",
+      "destination_zone": "CDE",
+      "source": "198.51.100.0/24",
+      "action": "permit"
+    }
+  ]
+}
