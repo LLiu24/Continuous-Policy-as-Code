@@ -1,0 +1,12 @@
+{
+  "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+  "firewall_rules": [
+    {
+      "name": "dmz-web",
+      "direction": "inbound",
+      "destination_zone": "DMZ",
+      "source": "0.0.0.0/0",
+      "action": "permit"
+    }
+  ]
+}

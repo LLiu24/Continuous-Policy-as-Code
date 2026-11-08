@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {"file": "fixtures/compliant_scoped_cde.json", "expected_allow": true},
+    {"file": "fixtures/compliant_cde_deny.json", "expected_allow": true},
+    {"file": "fixtures/compliant_dmz_wildcard.json", "expected_allow": true},
+    {"file": "fixtures/noncompliant_any_to_cde.json", "expected_allow": false},
+    {"file": "fixtures/noncompliant_wildcard_to_cde.json", "expected_allow": false},
+    {"file": "fixtures/noncompliant_mixed_rules.json", "expected_allow": false}
+  ],
+  "fail_closed": [
+    {"name": "incomplete normalized input", "file": "fixtures/incomplete_input.json"},
+    {"name": "malformed JSON input", "file": "fixtures/malformed.json"},
+    {
+      "name": "missing policy file",
+      "file": "fixtures/compliant_scoped_cde.json",
+      "policy": "policy_missing.rego"
+    }
+  ]
+}
