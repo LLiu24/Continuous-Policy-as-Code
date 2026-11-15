@@ -1,0 +1,514 @@
+{
+  "samples": [
+    {
+      "sample_id": "EOS-01",
+      "source_config": "cli/eos-01.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-01",
+            "source": "198.51.100.0/24",
+            "destination": "10.20.0.10/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Approved application HTTPS access"
+          }],
+          "rules": [{
+            "name": "cde-https",
+            "source": "198.51.100.0/24",
+            "destination": "10.20.0.10/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "action": "permit",
+            "approval_id": "FLOW-01"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-02",
+      "source_config": "cli/eos-02.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-02",
+            "source": "198.51.101.0/24",
+            "destination": "10.20.0.20/32",
+            "protocol": "tcp",
+            "destination_port": "5432",
+            "business_purpose": "Approved application database access"
+          }],
+          "rules": [{
+            "name": "cde-db",
+            "source": "198.51.101.0/24",
+            "destination": "10.20.0.20/32",
+            "protocol": "tcp",
+            "destination_port": "5432",
+            "action": "permit",
+            "approval_id": "FLOW-02"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-03",
+      "source_config": "cli/eos-03.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-03",
+            "source": "203.0.113.0/24",
+            "destination": "10.20.0.30/32",
+            "protocol": "tcp",
+            "destination_port": "22",
+            "business_purpose": "Approved administrative access"
+          }],
+          "rules": [{
+            "name": "cde-admin",
+            "source": "203.0.113.0/24",
+            "destination": "10.20.0.30/32",
+            "protocol": "tcp",
+            "destination_port": "22",
+            "action": "permit",
+            "approval_id": "FLOW-03"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-04",
+      "source_config": "cli/eos-04.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-04",
+            "source": "203.0.113.64/26",
+            "destination": "10.20.0.40/32",
+            "protocol": "udp",
+            "destination_port": "161",
+            "business_purpose": "Approved network monitoring"
+          }],
+          "rules": [{
+            "name": "cde-monitoring",
+            "source": "203.0.113.64/26",
+            "destination": "10.20.0.40/32",
+            "protocol": "udp",
+            "destination_port": "161",
+            "action": "permit",
+            "approval_id": "FLOW-04"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-05",
+      "source_config": "cli/eos-05.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-05",
+            "source": "198.51.102.0/24",
+            "destination": "10.20.0.50/32",
+            "protocol": "tcp",
+            "destination_port": "8443",
+            "business_purpose": "Approved application service access"
+          }],
+          "rules": [{
+            "name": "cde-service",
+            "source": "198.51.102.0/24",
+            "destination": "10.20.0.50/32",
+            "protocol": "tcp",
+            "destination_port": "8443",
+            "action": "permit",
+            "approval_id": "FLOW-05"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-06",
+      "source_config": "cli/eos-06.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-06",
+            "source": "any",
+            "destination": "10.20.0.60/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Unrestricted source access"
+          }],
+          "rules": [{
+            "name": "wildcard-source",
+            "source": "any",
+            "destination": "10.20.0.60/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "action": "permit",
+            "approval_id": "FLOW-06"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-07",
+      "source_config": "cli/eos-07.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "permit",
+          "approved_flows": [],
+          "rules": [{
+            "name": "permit-all",
+            "source": "any",
+            "destination": "any",
+            "protocol": "ip",
+            "destination_port": "any",
+            "action": "permit"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-08",
+      "source_config": "cli/eos-08.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-08",
+            "source": "198.51.103.0/24",
+            "destination": "10.20.0.80/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Approved application HTTPS access"
+          }],
+          "rules": [{
+            "name": "missing-approval-reference",
+            "source": "198.51.103.0/24",
+            "destination": "10.20.0.80/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "action": "permit"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-09",
+      "source_config": "cli/eos-09.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-09",
+            "source": "198.51.104.0/24",
+            "destination": "10.20.0.90/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Approved application HTTPS access"
+          }],
+          "rules": [{
+            "name": "unapproved-port",
+            "source": "198.51.104.0/24",
+            "destination": "10.20.0.90/32",
+            "protocol": "tcp",
+            "destination_port": "22",
+            "action": "permit",
+            "approval_id": "FLOW-09"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "EOS-10",
+      "source_config": "cli/eos-10.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "cde_ingress": {
+          "approved_flows": [],
+          "rules": []
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-01",
+      "source_config": "cli/iosxe-01.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-11",
+            "source": "198.51.100.0/24",
+            "destination": "10.20.0.110/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Approved application HTTPS access"
+          }],
+          "rules": [{
+            "name": "cde-https",
+            "source": "198.51.100.0/24",
+            "destination": "10.20.0.110/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "action": "permit",
+            "approval_id": "FLOW-11"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-02",
+      "source_config": "cli/iosxe-02.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-12",
+            "source": "198.51.101.0/24",
+            "destination": "10.20.0.120/32",
+            "protocol": "tcp",
+            "destination_port": "5432",
+            "business_purpose": "Approved application database access"
+          }],
+          "rules": [{
+            "name": "cde-db",
+            "source": "198.51.101.0/24",
+            "destination": "10.20.0.120/32",
+            "protocol": "tcp",
+            "destination_port": "5432",
+            "action": "permit",
+            "approval_id": "FLOW-12"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-03",
+      "source_config": "cli/iosxe-03.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-13",
+            "source": "203.0.113.0/24",
+            "destination": "10.20.0.130/32",
+            "protocol": "tcp",
+            "destination_port": "22",
+            "business_purpose": "Approved administrative access"
+          }],
+          "rules": [{
+            "name": "cde-admin",
+            "source": "203.0.113.0/24",
+            "destination": "10.20.0.130/32",
+            "protocol": "tcp",
+            "destination_port": "22",
+            "action": "permit",
+            "approval_id": "FLOW-13"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-04",
+      "source_config": "cli/iosxe-04.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-14",
+            "source": "203.0.113.64/26",
+            "destination": "10.20.0.140/32",
+            "protocol": "udp",
+            "destination_port": "161",
+            "business_purpose": "Approved network monitoring"
+          }],
+          "rules": [{
+            "name": "cde-monitoring",
+            "source": "203.0.113.64/26",
+            "destination": "10.20.0.140/32",
+            "protocol": "udp",
+            "destination_port": "161",
+            "action": "permit",
+            "approval_id": "FLOW-14"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-05",
+      "source_config": "cli/iosxe-05.cfg",
+      "expected_allow": true,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-15",
+            "source": "198.51.102.0/24",
+            "destination": "10.20.0.150/32",
+            "protocol": "tcp",
+            "destination_port": "8443",
+            "business_purpose": "Approved application service access"
+          }],
+          "rules": [{
+            "name": "cde-service",
+            "source": "198.51.102.0/24",
+            "destination": "10.20.0.150/32",
+            "protocol": "tcp",
+            "destination_port": "8443",
+            "action": "permit",
+            "approval_id": "FLOW-15"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-06",
+      "source_config": "cli/iosxe-06.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-16",
+            "source": "any",
+            "destination": "10.20.0.160/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Unrestricted source access"
+          }],
+          "rules": [{
+            "name": "wildcard-source",
+            "source": "any",
+            "destination": "10.20.0.160/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "action": "permit",
+            "approval_id": "FLOW-16"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-07",
+      "source_config": "cli/iosxe-07.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "permit",
+          "approved_flows": [],
+          "rules": [{
+            "name": "permit-all",
+            "source": "any",
+            "destination": "any",
+            "protocol": "ip",
+            "destination_port": "any",
+            "action": "permit"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-08",
+      "source_config": "cli/iosxe-08.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-18",
+            "source": "198.51.103.0/24",
+            "destination": "10.20.0.180/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Approved application HTTPS access"
+          }],
+          "rules": [{
+            "name": "missing-approval-reference",
+            "source": "198.51.103.0/24",
+            "destination": "10.20.0.180/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "action": "permit"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-09",
+      "source_config": "cli/iosxe-09.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "default_action": "deny",
+          "approved_flows": [{
+            "id": "FLOW-19",
+            "source": "198.51.104.0/24",
+            "destination": "10.20.0.190/32",
+            "protocol": "tcp",
+            "destination_port": "443",
+            "business_purpose": "Approved application HTTPS access"
+          }],
+          "rules": [{
+            "name": "unapproved-port",
+            "source": "198.51.104.0/24",
+            "destination": "10.20.0.190/32",
+            "protocol": "tcp",
+            "destination_port": "22",
+            "action": "permit",
+            "approval_id": "FLOW-19"
+          }]
+        }
+      }
+    },
+    {
+      "sample_id": "IOSXE-10",
+      "source_config": "cli/iosxe-10.cfg",
+      "expected_allow": false,
+      "input": {
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "cde_ingress": {
+          "approved_flows": [],
+          "rules": []
+        }
+      }
+    }
+  ]
+}

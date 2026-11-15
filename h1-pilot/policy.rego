@@ -5,35 +5,94 @@ import rego.v1
 default valid_input := false
 default allow := false
 
-valid_input if {
-	is_object(input)
+valid_device if {
 	is_object(input.device)
+	is_string(input.device.version)
+	input.device.version != ""
 	input.device.vendor == "Arista"
 	input.device.os == "EOS"
-	input.device.version == "4.33.5M"
-	is_array(input.firewall_rules)
+}
 
-	every rule in input.firewall_rules {
-		is_object(rule)
-		rule.direction in {"inbound", "outbound"}
-		rule.destination_zone in {"CDE", "DMZ", "INTERNAL"}
-		is_string(rule.source)
-		rule.action in {"permit", "deny"}
+valid_device if {
+	is_object(input.device)
+	is_string(input.device.version)
+	input.device.version != ""
+	input.device.vendor == "Cisco"
+	input.device.os == "IOS-XE"
+}
+
+valid_flow(flow) if {
+	is_object(flow)
+	is_string(flow.id)
+	flow.id != ""
+	is_specific(flow.source)
+	is_specific(flow.destination)
+	is_specific(flow.protocol)
+	is_specific(flow.destination_port)
+	is_string(flow.business_purpose)
+	flow.business_purpose != ""
+}
+
+valid_rule(rule) if {
+	is_object(rule)
+	is_string(rule.name)
+	rule.name != ""
+	is_string(rule.source)
+	is_string(rule.destination)
+	is_string(rule.protocol)
+	is_string(rule.destination_port)
+	rule.action in {"permit", "deny"}
+}
+
+is_specific(value) if {
+	is_string(value)
+	value != ""
+	lower(value) != "any"
+	value != "*"
+	value != "0.0.0.0/0"
+	value != "::/0"
+}
+
+valid_input if {
+	is_object(input)
+	valid_device
+	is_object(input.cde_ingress)
+	is_string(input.cde_ingress.default_action)
+	is_array(input.cde_ingress.approved_flows)
+	is_array(input.cde_ingress.rules)
+	every flow in input.cde_ingress.approved_flows {
+		valid_flow(flow)
 	}
+	every rule in input.cde_ingress.rules {
+		valid_rule(rule)
+	}
+}
+
+approved_flow_matches(rule) if {
+	some flow in input.cde_ingress.approved_flows
+	flow.id == rule.approval_id
+	flow.source == rule.source
+	flow.destination == rule.destination
+	flow.protocol == rule.protocol
+	flow.destination_port == rule.destination_port
+}
+
+deny contains "Normalized input is missing required fields or contains unsupported values" if {
+	not valid_input
+}
+
+deny contains "CDE inbound traffic must default to deny" if {
+	valid_input
+	input.cde_ingress.default_action != "deny"
 }
 
 deny contains msg if {
 	valid_input
-	some rule in input.firewall_rules
-	rule.direction == "inbound"
-	rule.destination_zone == "CDE"
+	some rule in input.cde_ingress.rules
 	rule.action == "permit"
-	rule.source in {"any", "0.0.0.0/0"}
+	not approved_flow_matches(rule)
 
-	msg := sprintf(
-		"Unrestricted inbound permit to CDE from %s (rule %s)",
-		[rule.source, object.get(rule, "name", "<unnamed>")],
-	)
+	msg := sprintf("Inbound permit rule %q does not exactly match an approved, scoped flow", [rule.name])
 }
 
 allow if {

@@ -1,155 +1,147 @@
-# H1 and H2 Feasibility Pilot
+# Three-Hypothesis Implementation Plan
 
-This is a four-hour, two-week feasibility pilot (two hours per week), not a
-full validation of the research hypotheses. It is based on
-[the research proposal](./Research_Continuous%20policy-as-code_LingjingLiu.md)
-and [the implementation playbook](./implementation_pac.md). The playbook's
-broader 60-configuration, 15-prompt, and H3 scope is not feasible within this
-time budget.
+This plan follows the hypothesis statements in
+[the research proposal](./Research_Continuous%20policy-as-code_LingjingLiu.md).
+It separates the small H1 policy pilot from the future H2 and H3 prototypes.
+Plans are not results, and meeting a small synthetic test target does not prove
+enterprise-wide effectiveness or PCI DSS compliance.
 
-## 1. Pilot scope and boundaries
+## H1: Block unsafe CDE inbound rules before deployment
 
-- **Compliance scope:** PCI DSS v4.0.1, Requirement 1.3 (network access
-  to/from the cardholder data environment). In the first work session, select
-  one testable sub-requirement under 1.3 and verify its exact wording and
-  testing procedure in the official standard. Record the identifier and
-  rationale before writing the policy. Do not copy the playbook's PCI DSS or
-  NIST mappings without checking them; NIST controls and H3 are out of scope
-  for this pilot.
-- **Device target:** Arista EOS 4.33.5M. Start with documented, synthetic EOS
-  CLI examples and hand-authored normalized JSON fixtures. OPA evaluates the
-  JSON; it does not parse EOS CLI. Implementing a general EOS parser and
-  validating against a running EOS image are out of scope. Do not describe the
-  synthetic fixtures as device-captured or EOS-runtime-validated.
-- **Tools:** Use the locally installed OPA CLI. Record the actual OPA and Rego
-  versions used for the run.
-- **H1:** Demonstrate one local, simulated pre-deployment gate for the selected
-  control: allow only when input is valid, OPA succeeds, and the policy
-  decision allows it. No production deployment or real CI service integration
-  is required.
-- **H2:** Conduct a small, human-supervised NLACP-to-Rego feasibility probe
-  using the same control and a single recorded model/tool configuration. The
-  playbook provides prompts and compile/test examples, but not a verified
-  automated LLM synthesis service. Do not describe manual prompting as a
-  completed automated pipeline.
-- **Out of scope:** H3 evidence logging, multiple PCI DSS/NIST controls,
-  60-case corpus generation, 15 NLACPs, model/prompt optimization, broad
-  vendor coverage, production CI/CD integration, and statistical claims about
-  general enterprise effectiveness.
+### In plain language
 
-## 2. H1 pilot: policy gate
+Before a network change is deployed, check its inbound rules for the
+cardholder data environment (CDE). Allow only specific flows that match a
+separately approved flow record. If the input is incomplete, the default is
+not deny, or a permit is broader than its approval, block the change.
 
-### Test set and procedure
+### Selected control and limits
 
-1. Prepare **six small normalized JSON cases** for the selected control:
-   three expected compliant and three expected non-compliant. Where available,
-   base some cases on AI-generated Arista EOS CLI examples created before
-   policy evaluation. Freeze and retain the original outputs; independently
-   review and label them against the selected requirement. If needed, create
-   controlled, documented mutations to ensure the set contains both compliant
-   and non-compliant examples. Include relevant boundary or missing-field
-   cases within the six where possible. Record expected outcomes independently
-   of the Rego rule. These are synthetic fixtures, not device-validated
-   configurations.
-2. Write the Rego policy and OPA unit tests for those cases. Use the OPA
-   version recorded above and verify the policy with `opa check` and `opa
-   test`.
-3. Exercise a local gate or test wrapper that simulates deployment. Verify
-   that a non-compliant decision, malformed/incomplete input, OPA error, or
-   missing policy prevents the simulated deployment step.
-4. Run each case through the gate and record its input, expected result,
-   actual result, and any error. Do not tune expected labels to make the
-   policy pass.
+- **Control:** PCI DSS v4.0.1 Requirement 1.3.1, inbound traffic to the CDE.
+  See [the section reference](./pci-dss-section-1-3.md).
+- **Policy check:** the normalized input says the default inbound action is
+  `deny`; every permit has specific source, destination, protocol, and port
+  fields; and the permit exactly matches an approved flow with a purpose.
+- **Trust boundary:** Rego checks that an approval record is present and
+  matches the permit. It cannot decide whether the business purpose is truly
+  necessary or whether the approval was legitimate. Those facts must be
+  independently reviewed and supplied to the normalized input.
+- **Samples:** 20 synthetic device examples: 10 Arista EOS and 10 Cisco
+  IOS-XE. Each CLI excerpt is paired by name with an entry in
+  `h1-pilot/samples/normalized_devices.json`. Five examples per vendor are
+  expected to allow and five to block.
+- **No parser:** the CLI excerpts are illustrative source examples. Their
+  normalized JSON is hand-authored; no EOS or IOS-XE parser, device image, or
+  production network is involved.
 
-### Pilot measures
+### Implementation steps
 
-- Detection: blocked non-compliant cases / 3.
-- False blocking: compliant cases incorrectly blocked / 3.
-- Fail-closed checks: number of injected error cases that prevent the
-  simulated deployment / number attempted.
-- Record timing only as an exploratory local measurement. If timing the
-  `opa eval` subprocess, label it as **CLI process wall time** (including
-  process startup), not OPA engine evaluation latency. Report parser time
-  separately if any parsing is implemented. Do not use a tiny pilot to claim
-  p95/p99 service performance, `<1%` CI/CD overhead, or that H1's 100% target
-  generalizes.
+1. Verify the selected 1.3.1 wording and the configuration evidence expected
+   by testing procedures 1.3.1.a and 1.3.1.b.
+2. Freeze the 20 synthetic CLI examples, normalized inputs, and expected
+   decisions before evaluating them. Review labels independently of Rego.
+3. Run `opa check`, the Rego unit tests, and `h1-pilot/run_h1.py`. Preserve
+   failures and OPA errors; do not change expected labels just to make tests
+   pass.
+4. If testing the research hypothesis about AI-generated configurations,
+   add a separately identified set of AI-generated examples. Preserve the
+   original prompts and outputs and have a reviewer label them before policy
+   evaluation. The current hand-authored samples do not test AI generation.
+5. Record the OPA/Rego versions, OS, commands, results, errors, and any timing
+   method. Treat script wall time as end-to-end local process time, not OPA
+   engine latency.
 
-## 3. H2 pilot: NLACP-to-Rego
+### Measures and interpretation
 
-### Test set and procedure
+- Detection rate: blocked non-compliant cases / all labeled non-compliant
+  cases. The research target is 100%.
+- False suppression rate: blocked compliant cases / all labeled compliant
+  cases. The research target is 0%.
+- If measuring latency, report p50/p95 and how they were measured; research
+  targets are p50 <= 10 ms, p95 <= 25 ms, and total policy verification
+  overhead below 1% of CI/CD execution time. Measure a representative
+  baseline before calculating overhead. Do not infer these from this fixture
+  test or from Python subprocess wall time.
+- The current synthetic smoke set is a policy-behavior check, not an
+  independent compliance assessment, vendor-syntax validation, or evidence
+  that the research targets generalize.
 
-1. Write **three short NLACP statements** describing variations of the same
-   selected control. Prepare expected behavior before generating policies.
-2. Manually submit each statement to the recorded model/tool configuration
-   once to generate Rego. Save the exact input and raw generated Rego. Do not
-   manually edit generated Rego before calculating the first-pass compilation
-   result. Pre-generated network configuration examples can inform H1 but do
-   not test this H2 synthesis step.
-3. Check each output with `opa check`; then test it against a small,
-   independently written decision table containing two authorized and two
-   unauthorized examples per statement (12 decisions total). Use `opa test`
-   where practical and retain failures.
-4. For the same three statements, record the time to author an equivalent
-   policy manually. For both workflows, measure elapsed time from receiving the
-   statement to a compiled, passing policy, and separately record hands-on
-   time, retries, and repairs. This is a descriptive comparison, not a
-   statistically powered timing study.
+## H2: Help turn written access rules into tested Rego
 
-### Pilot measures
+### In plain language
 
-- Compilation: first-pass compiled outputs / 3 attempts. If an attempt was
-  not made or no output was produced, report it as a failure, not a successful
-  empty denominator.
-- Unauthorized cases denied / 6; authorized cases allowed / 6.
-- Report the three paired manual versus assisted cycle times, hands-on time,
-  retries, and repair counts. Treat the research targets (>=90% compilation,
-  >=95% unauthorized blocking, >=85% authorized allowance, and “days to
-  minutes”) as reference targets only; this pilot is too small to establish
-  that they generalize. Do not claim “days to minutes” unless the measured
-  manual baseline actually takes days.
+Give a tool a short natural-language access rule. Have it draft Rego, check
+whether the code compiles, and test whether it allows and blocks the right
+examples. A person reviews the result; generated policy is never deployed
+automatically.
 
-## 4. Two-week timebox
+### Simple implementation plan
 
-### Week 1 — 120 minutes
+1. Choose three short natural-language access-policy statements for the same
+   verified control. Write the expected allow/block examples before generating
+   any policies.
+2. Record one fixed model/tool version and prompt template. For each statement,
+   save the exact prompt and unedited generated Rego.
+3. Run `opa check` on each first output. Record compilation success and elapsed
+   time. If testing a repair loop, save every attempt and keep first-pass
+   results separate from repaired results.
+4. Test each compiled policy against an independently written decision table
+   with authorized and unauthorized cases. Use `opa test` where practical;
+   preserve failures rather than silently editing generated code.
+5. For comparison, have a person author an equivalent policy for each same
+   statement. Record elapsed time, hands-on time, retries, and repairs for
+   both approaches.
+6. Report raw counts and all three paired times. Compare them with the
+   proposal's targets (>= 90% compilation, >= 95% unauthorized cases blocked,
+   and >= 85% authorized cases allowed), but do not claim “days to minutes”
+   unless the measured manual baseline actually took days.
 
-| Time | Work | Output |
-|---|---|---|
-| 20 min | Verify OPA; select and verify one PCI DSS v4.0.1 Requirement 1.3 sub-requirement | Recorded versions and requirement mapping |
-| 30 min | Define normalized JSON fields and prepare six labeled cases, using frozen AI-generated examples where available | Small fixture set and expected outcomes |
-| 45 min | Implement one Rego policy and unit tests; run `opa check` and `opa test` | Passing or documented failing H1 baseline |
-| 25 min | Add/run the simulated fail-closed gate, including error cases | H1 pilot observations |
+### Safety boundary
 
-### Week 2 — 120 minutes
+This is a supervised feasibility experiment, not an autonomous policy-writing
+or deployment service. A reviewer must approve the requirement mapping,
+expected cases, and final policy. Do not send sensitive network configurations
+to an unapproved model or service.
 
-| Time | Work | Output |
-|---|---|---|
-| 20 min | Prepare three NLACP statements and independent decision tables | Frozen H2 pilot inputs |
-| 45 min | Generate three Rego outputs; run first-pass `opa check` | Raw outputs and compilation results |
-| 35 min | Run positive/negative tests and matched manual authoring trials | H2 outcomes and timing notes |
-| 20 min | Summarize results, limitations, and follow-up work | Pilot report |
+## H3: Help reviewers understand and prioritize risky changes
 
-If work overruns, preserve the fixed scope and report incomplete measures; do
-not silently expand the four-hour budget.
+### In plain language
 
-## 5. Reporting and validity checks
+Show reviewers which proposed network changes look risky, why they look risky,
+and what systems or CDE flows could be affected. Use a clear score and
+explanation so leaders can review a critical change faster; the dashboard
+does not make the approval decision.
 
-1. Report raw counts and denominators alongside percentages, observed times,
-   tool versions, and all failures. Mark unmeasured values **N/A**.
-2. The small, hand-authored case set is a debugging/feasibility sample, not
-   evidence that performance generalizes to other controls, configurations,
-   vendors, or production networks. Report results as a pilot, not as
-   confirmation of H1 or H2.
-3. Do not copy the playbook's example benchmark table or manuscript paragraph
-   as results. They contain example values, not measurements from this run.
-4. Review the playbook's benchmark labeling before reuse: the substring check
-   `"compliant_" in file_path` also matches filenames containing
-   `"non_compliant_"`, so it can mislabel negative cases. Test labels
-   independently and verify the confusion-matrix counts against the
-   hand-authored expected outcomes.
-5. A zero-attempt compilation denominator is **N/A**, not 100%. Keep attempted
-   NLACPs as the denominator, count first-pass failures, and report any repaired
-   results separately.
-6. Preserve the selected requirement citation, synthetic fixtures, normalized
-   schema, policy/tests, raw H2 prompts and outputs, command results, and a
-   concise pilot-results table. Keep the optional EOS 4.33.5M lab compatibility
-   experiment as future work requiring authorized image access.
+### Simple implementation plan
+
+1. Define a small evaluation-event record with a change identifier, policy
+   result, findings, affected device/zone labels, timestamp, and hashes of the
+   normalized input and policy bundle. Exclude credentials and unnecessary
+   sensitive configuration.
+2. Define a documented, deterministic risk rubric. Start with a few
+   explainable factors such as CDE exposure, rule breadth, finding severity,
+   and missing evidence. Show each factor that contributed to a score; do not
+   present the score as a compliance determination.
+3. Build a small dashboard over synthetic evaluation events. Show risk bands,
+   affected labels, policy findings, trend, and missing evidence, with a way
+   to inspect the reason behind each score.
+4. Ask reviewers to assess the same set of scenarios once with the dashboard
+   and once using the existing manual review materials. Record review time,
+   decisions, agreement, and corrections. Define the comparison procedure
+   before the exercise.
+5. Also measure the research proposal's evidence metrics: audit emission
+   latency (target <= 10 ms), payload size (<= 2 KB/event), record coverage
+   (100%), and SHA-256 integrity verification (100%). Measure these separately
+   from review-time improvement.
+6. Keep a person responsible for final decisions. Do not connect this
+   prototype to live deployment or claim a faster review cycle until the
+   comparison has been measured.
+
+### Scope mismatch to resolve
+
+The research proposal describes H3 as a risk-scoring dashboard, but its listed
+metrics focus on audit records and hashes. The implementation playbook instead
+frames H3 mainly as evidence provenance. This plan follows the research
+proposal: evidence records support the dashboard, while review-time and
+decision measures test the dashboard hypothesis separately. Reconcile this
+definition before expanding H3 beyond a prototype.
