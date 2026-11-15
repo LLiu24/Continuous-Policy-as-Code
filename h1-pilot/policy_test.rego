@@ -2,34 +2,71 @@ package h1_test
 
 import rego.v1
 
-test_scoped_cde_ingress_is_allowed if {
+test_approved_scoped_cde_ingress_is_allowed if {
 	data.h1.allow with input as {
 		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
-		"firewall_rules": [{
-			"name": "scoped-https",
-			"direction": "inbound",
-			"destination_zone": "CDE",
-			"source": "198.51.100.0/24",
-			"action": "permit",
-		}],
+		"cde_ingress": {
+			"default_action": "deny",
+			"approved_flows": [{
+				"id": "CDE-HTTPS",
+				"source": "198.51.100.0/24",
+				"destination": "10.20.0.10/32",
+				"protocol": "tcp",
+				"destination_port": "443",
+				"business_purpose": "Approved application HTTPS access",
+			}],
+			"rules": [{
+				"name": "scoped-https",
+				"source": "198.51.100.0/24",
+				"destination": "10.20.0.10/32",
+				"protocol": "tcp",
+				"destination_port": "443",
+				"action": "permit",
+				"approval_id": "CDE-HTTPS",
+			}],
+		},
 	}
 }
 
-test_unrestricted_cde_ingress_is_denied if {
+test_unapproved_cde_ingress_is_denied if {
 	not data.h1.allow with input as {
 		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
-		"firewall_rules": [{
-			"name": "wide-open",
-			"direction": "inbound",
-			"destination_zone": "CDE",
-			"source": "0.0.0.0/0",
-			"action": "permit",
-		}],
+		"cde_ingress": {
+			"default_action": "deny",
+			"approved_flows": [{
+				"id": "CDE-HTTPS",
+				"source": "198.51.100.0/24",
+				"destination": "10.20.0.10/32",
+				"protocol": "tcp",
+				"destination_port": "443",
+				"business_purpose": "Approved application HTTPS access",
+			}],
+			"rules": [{
+				"name": "wide-open",
+				"source": "any",
+				"destination": "10.20.0.10/32",
+				"protocol": "tcp",
+				"destination_port": "443",
+				"action": "permit",
+				"approval_id": "CDE-HTTPS",
+			}],
+		},
 	}
 }
 
-test_missing_rules_are_denied if {
+test_permit_without_deny_default_is_denied if {
 	not data.h1.allow with input as {
 		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"cde_ingress": {
+			"default_action": "permit",
+			"approved_flows": [],
+			"rules": [],
+		},
+	}
+}
+
+test_incomplete_input_is_denied if {
+	not data.h1.allow with input as {
+		"device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
 	}
 }
