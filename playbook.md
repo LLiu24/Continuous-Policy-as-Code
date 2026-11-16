@@ -1,10 +1,11 @@
-# H1 Pilot: Beginner How-To
+# H1 Pilot Playbook
 
 This local demonstration evaluates 20 synthetic network examples against a
 small Rego policy for PCI DSS v4.0.1 Requirement 1.3.1. It includes 10 Arista
 EOS and 10 Cisco IOS-XE CLI excerpts, each paired with a hand-authored
-normalized JSON input. **There is no CLI parser**: OPA evaluates the JSON, not
-the vendor CLI text.
+normalized JSON input. An optional Jinja2 demonstration renders four of those
+inputs into sample CLI text. **There is no CLI parser**: OPA evaluates the
+normalized JSON, not the vendor CLI text.
 
 This is a policy-behavior exercise, not a PCI DSS assessment. The policy checks
 that a CDE inbound permit is specific, has a matching approved-flow record,
@@ -17,6 +18,8 @@ recorded business purpose is actually necessary and approved.
 - OPA CLI (`opa version`).
 - Python 3.9 or later (`python3 --version`); the runner uses only the standard
   library.
+- Jinja2 is needed only for the optional template demonstration below; install
+  it with `python3 -m pip install -r h1-pilot/requirements.txt`.
 
 ## 1. Review the requirement and examples
 
@@ -41,8 +44,18 @@ opa test h1-pilot/policy.rego h1-pilot/policy_test.rego -v
 ```
 
 The tests cover an approved scoped permit, an unapproved broad permit, a
-non-deny default, and incomplete input. A failed check means the policy does
-not match the expected behavior; investigate it before proceeding.
+non-deny default, incomplete input, and noncanonical CIDR forms. Approved-flow
+source and destination values must be valid, canonical IP/CIDR values; the
+policy rejects aliases that could otherwise be normalized differently by a
+renderer. A failed check means the policy does not match the expected behavior;
+investigate it before proceeding.
+
+These policy and sample checks also run in
+[GitHub Actions](./.github/workflows/h1-policy-check.yml) on pushes and pull
+requests that change `h1-pilot/` or this how-to. The workflow can also be
+started manually. It checks Rego syntax and tests, evaluates the 20 normalized
+samples and fail-closed cases, and runs the optional template checks. This is
+a CI test gate only; it does not approve or deploy a network change.
 
 ## 3. Run the synthetic sample gate
 
@@ -58,6 +71,33 @@ decision differs.
 The Python wrapper is a simulated gate. An OPA execution error or unusable
 decision blocks the simulated change and is reported as an error outcome; do
 not count it as a valid policy denial.
+
+## Optional: render sample device configurations
+
+The template demonstration uses four distinct corpus samples: EOS-01 and
+IOSXE-01 are expected to allow; EOS-06 and IOSXE-06 are expected to block.
+For each sample it renders a candidate configuration, compares that text with
+the paired CLI fixture, and then evaluates the sample's normalized JSON with
+OPA.
+
+```sh
+python3 -m pip install -r h1-pilot/requirements.txt
+python3 -m unittest discover -s h1-pilot -p 'test_*.py' -v
+python3 h1-pilot/render_h1_samples.py
+```
+
+The templates are
+`h1-pilot/templates/arista_eos_acl.j2` and
+`h1-pilot/templates/cisco_iosxe_acl.j2`. They use
+`h1-pilot/samples/normalized_devices.json` for policy/flow values and
+`h1-pilot/render_context.json` for sample hostnames, ACL names, and interfaces.
+The renderer reuses the OPA evaluator in `h1-pilot/run_h1.py` and rejects
+noncanonical CIDR notation instead of silently normalizing it.
+
+Important boundary: the renderer does **not** parse the generated CLI. OPA
+evaluates the same hand-authored normalized JSON that was used to render the
+candidate; the text comparison checks template output against four synthetic
+fixtures. Nothing is deployed to a device.
 
 ## 4. Inspect one normalized decision
 
