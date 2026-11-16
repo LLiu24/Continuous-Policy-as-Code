@@ -70,3 +70,39 @@ test_incomplete_input_is_denied if {
 		"device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
 	}
 }
+
+test_noncanonical_ipv4_wildcard_cidr_is_denied if {
+	not data.h1.valid_input with input as {
+		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"cde_ingress": {
+			"default_action": "deny",
+			"approved_flows": [{
+				"id": "CDE-ANY",
+				"source": "0.0.0.0/00",
+				"destination": "10.20.0.10/32",
+				"protocol": "tcp",
+				"destination_port": "443",
+				"business_purpose": "Approved application HTTPS access",
+			}],
+			"rules": [],
+		},
+	}
+}
+
+test_noncanonical_ipv6_wildcard_cidr_is_denied if {
+	not data.h1.valid_input with input as {
+		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"cde_ingress": {
+			"default_action": "deny",
+			"approved_flows": [{
+				"id": "CDE-ANY",
+				"source": "198.51.100.0/24",
+				"destination": "::/00",
+				"protocol": "tcp",
+				"destination_port": "443",
+				"business_purpose": "Approved application HTTPS access",
+			}],
+			"rules": [],
+		},
+	}
+}

@@ -1,0 +1,11 @@
+hostname {{ render_context.hostname }}
+ip access-list extended {{ render_context.acl_name }}
+{% set permit_rules = sample.input.cde_ingress.rules | selectattr("action", "equalto", "permit") | list %}
+{% for rule in permit_rules %}
+ {{ loop.index * 10 }} permit {{ rule.protocol }} {{ rule.source | iosxe_address }} {{ rule.destination | iosxe_address }} eq {{ rule.destination_port }}
+{% endfor %}
+{% if sample.input.cde_ingress.default_action == "deny" %}
+ {{ (permit_rules | length + 1) * 10 }} deny ip any any
+{% endif %}
+interface {{ render_context.interface }}
+ ip access-group {{ render_context.acl_name }} in

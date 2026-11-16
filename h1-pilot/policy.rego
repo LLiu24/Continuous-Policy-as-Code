@@ -27,6 +27,8 @@ valid_flow(flow) if {
 	flow.id != ""
 	is_specific(flow.source)
 	is_specific(flow.destination)
+	is_canonical_address(flow.source)
+	is_canonical_address(flow.destination)
 	is_specific(flow.protocol)
 	is_specific(flow.destination_port)
 	is_string(flow.business_purpose)
@@ -51,6 +53,28 @@ is_specific(value) if {
 	value != "*"
 	value != "0.0.0.0/0"
 	value != "::/0"
+}
+
+is_canonical_address(value) if {
+	is_string(value)
+	net.cidr_is_valid(value)
+	net.cidr_merge([value]) == {value}
+}
+
+is_canonical_address(value) if {
+	is_string(value)
+	not contains(value, "/")
+	cidr := sprintf("%s/32", [value])
+	net.cidr_is_valid(cidr)
+	net.cidr_merge([cidr]) == {cidr}
+}
+
+is_canonical_address(value) if {
+	is_string(value)
+	not contains(value, "/")
+	cidr := sprintf("%s/128", [value])
+	net.cidr_is_valid(cidr)
+	net.cidr_merge([cidr]) == {cidr}
 }
 
 valid_input if {

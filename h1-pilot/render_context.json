@@ -1,0 +1,22 @@
+{
+  "EOS-01": {
+    "hostname": "eos-01",
+    "acl_name": "CDE-IN",
+    "interface": "Ethernet1"
+  },
+  "EOS-06": {
+    "hostname": "eos-06",
+    "acl_name": "CDE-IN",
+    "interface": "Ethernet6"
+  },
+  "IOSXE-01": {
+    "hostname": "iosxe-01",
+    "acl_name": "CDE-IN",
+    "interface": "GigabitEthernet0/0"
+  },
+  "IOSXE-06": {
+    "hostname": "iosxe-06",
+    "acl_name": "CDE-IN",
+    "interface": "GigabitEthernet0/5"
+  }
+}
