@@ -111,8 +111,8 @@ One local run produced:
 
 The timing covers parsing and spec checks in Python only; it excludes OPA
 evaluation. It was measured with Python 3.9.6 and OPA 1.22.2. The GitHub
-Actions workflows pin OPA 1.0.0, so that exact CI version should be treated as
-a separate validation environment. The thresholds are adapted from
+Actions workflows pin the same OPA version (1.22.2) but use Python 3.11. The
+thresholds are adapted from
 Prose2Policy's reported metrics; see [`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md).
 
 This result shows consistency on the curated phrases and H1 fixtures. It does

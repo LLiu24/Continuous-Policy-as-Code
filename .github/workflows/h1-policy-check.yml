@@ -31,7 +31,7 @@ jobs:
       - name: Set up OPA
         uses: open-policy-agent/setup-opa@b2b258e089860efaadaaf71bf6e3aecb4a3eeff1 # v2.4.0
         with:
-          version: "1.0.0"
+          version: "1.22.2"
 
       - name: Check Rego syntax
         run: opa check h1-pilot/policy.rego h1-pilot/policy_spec.json
