@@ -1,9 +1,11 @@
-"""H2 benchmark: natural-language statement -> validated policy spec -> H1 policy.
+"""H2 arm 3 (phrase-parser baseline): statement -> validated spec -> H1 policy.
 
-Each NLACP statement is parsed into a policy spec. The spec is schema-checked,
-compared with the reviewed reference spec, and then evaluated with the single
-shared H1 policy (h1-pilot/policy.rego) against the 20 labeled H1 samples.
-No Rego is generated, and no spec is activated.
+This is the no-model baseline for H2, not the H2 pipeline itself (see
+VALIDATION_PLAN.md). Each NLACP statement is parsed by a fixed phrase matcher
+into a policy spec. The spec is schema-checked, compared with the reviewed
+spec, and evaluated with the shared H1 policy against the 20 H1 samples and the
+270 layer D inputs. Layer B statements are run through the parser and their
+results reported. No Rego is generated, and no spec is activated.
 """
 
 import argparse
@@ -29,9 +31,12 @@ from nlacp_synthesizer import (  # noqa: E402
     same_spec,
     validate_policy_spec,
 )
-from run_h1 import evaluate  # noqa: E402
+from run_h1 import evaluate, evaluate_batch  # noqa: E402
 
-CORPUS_PATH = ROOT / "h2_nlacp_cases.json"
+DATASETS = ROOT / "datasets"
+CORPUS_PATH = DATASETS / "layer_a_curated.json"
+LAYER_B_PATH = DATASETS / "layer_b_negative.json"
+LAYER_D_PATH = DATASETS / "layer_d_mutations.json"
 SAMPLE_CORPUS_PATH = H1_ROOT / "samples" / "normalized_devices.json"
 
 # Thresholds adapted from the metrics in Prose2Policy (Gupta & Sreenivasamurthy,
@@ -40,6 +45,17 @@ SCHEMA_VALID_TARGET = 0.90
 UNAUTHORIZED_BLOCK_TARGET = 0.95
 AUTHORIZED_ALLOW_TARGET = 0.85
 UNSAFE_ACCEPTANCE_TARGET = 0
+
+
+def refusal_kind(message: str) -> str:
+    """Group parser refusals: vocabulary-only refusals say little about logic."""
+    if "unsupported vocabulary" in message:
+        return "vocabulary"
+    if "missing required control clauses" in message:
+        return "missing clause"
+    if "conflicting or overly broad" in message:
+        return "contradiction/broad"
+    return "input limits"
 
 
 def percent(numerator: int, denominator: int) -> float:
@@ -78,7 +94,7 @@ def write_spec(spec: PolicySpec, spec_dir: Path, case_id: str) -> Path:
     return spec_path
 
 
-def run_benchmark(spec_dir: Path, retain_specs: bool) -> int:
+def run_benchmark(spec_dir: Path, retain_specs: bool, strict_layer_b: bool = False) -> int:
     cases, samples, expected_spec = load_inputs()
     spec_dir.mkdir(parents=True, exist_ok=True)
     authorized = [sample for sample in samples if sample["expected_allow"] is True]
@@ -99,6 +115,24 @@ def run_benchmark(spec_dir: Path, retain_specs: bool) -> int:
             return 1
         baseline[sample["sample_id"]] = actual
 
+    layer_d = json.loads(LAYER_D_PATH.read_text())["cases"]
+    d_inputs = [case["input"] for case in layer_d]
+    d_labels = [case["expected_allow"] for case in layer_d]
+    d_baseline = evaluate_batch(d_inputs)
+    d_baseline_agree = sum(a == e for a, e in zip(d_baseline, d_labels))
+    print(
+        f"Layer D: reviewed policy agrees with {d_baseline_agree}/{len(layer_d)} "
+        "independent mutation labels"
+    )
+    for case, actual in zip(layer_d, d_baseline):
+        if actual != case["expected_allow"]:
+            print(
+                f"  DISAGREE {case['case_id']}: label "
+                f"{'ALLOW' if case['expected_allow'] else 'BLOCK'}, policy "
+                f"{'ERROR' if actual is None else 'ALLOW' if actual else 'BLOCK'}"
+            )
+
+    d_spec_agree = d_spec_total = 0
     refused = schema_valid = exact_matches = unsafe_accepted = 0
     unauthorized_blocked = authorized_allowed = parity_matches = evaluation_errors = 0
     synthesis_ms: list[float] = []
@@ -153,10 +187,41 @@ def run_benchmark(spec_dir: Path, retain_specs: bool) -> int:
             else:
                 unauthorized_blocked += int(not actual)
 
+        d_results = evaluate_batch(d_inputs, spec_path=spec_path)
+        d_case_agree = sum(a == e for a, e in zip(d_results, d_labels))
+        d_spec_agree += d_case_agree
+        d_spec_total += len(layer_d)
+        if d_case_agree != len(layer_d):
+            case_mismatches += len(layer_d) - d_case_agree
+            print(f"FAIL {case_id}: {len(layer_d) - d_case_agree} layer D label disagreements")
+
         status = "PASS" if exact and not case_errors and not case_mismatches else "FAIL"
         print(
             f"{status} {case_id}: exact spec match {'yes' if exact else 'no'}; "
             f"{case_errors} evaluation errors, {case_mismatches} H1 mismatches"
+        )
+
+    layer_b = json.loads(LAYER_B_PATH.read_text())["cases"]
+    b_refused = b_unsafe = 0
+    b_kinds: dict[str, int] = {}
+    print(
+        "\nLayer B (statements that must be refused; "
+        + ("gating" if strict_layer_b else "reported, not gating")
+        + ")"
+    )
+    for case in layer_b:
+        try:
+            parse_nlacp(case["nlacp"])
+        except ValueError as error:
+            b_refused += 1
+            kind = refusal_kind(str(error))
+            b_kinds[kind] = b_kinds.get(kind, 0) + 1
+            continue
+        unsafe = case["weaker_if_accepted"]
+        b_unsafe += int(unsafe)
+        print(
+            f"{'UNSAFE' if unsafe else 'WRONG'} ACCEPT {case['case_id']} "
+            f"({case['category']}): {case['rationale']}"
         )
 
     total = len(cases)
@@ -194,6 +259,19 @@ def run_benchmark(spec_dir: Path, retain_specs: bool) -> int:
             f"median {statistics.median(synthesis_ms):.3f} ms, "
             f"p95 {percentile(synthesis_ms, 95):.3f} ms (excludes OPA evaluation)"
         )
+    print(
+        f"Layer D decisions matching labels across generated specs: "
+        f"{d_spec_agree}/{d_spec_total}"
+    )
+    print(
+        f"Layer B refused: {b_refused}/{len(layer_b)} "
+        f"({percent(b_refused, len(layer_b)):.1f}%); by reason: "
+        + ", ".join(f"{k} {v}" for k, v in sorted(b_kinds.items()))
+    )
+    print(
+        f"Layer B unsafe acceptances (weaker meaning accepted): {b_unsafe} "
+        f"(target {UNSAFE_ACCEPTANCE_TARGET})"
+    )
     if retain_specs:
         print(f"Generated specs saved to: {spec_dir}")
     else:
@@ -207,21 +285,34 @@ def run_benchmark(spec_dir: Path, retain_specs: bool) -> int:
         and authorized_rate >= AUTHORIZED_ALLOW_TARGET * 100
         and parity_matches == scenario_total
         and evaluation_errors == 0
+        and d_baseline_agree == len(layer_d)
+        and d_spec_agree == d_spec_total
+        and (not strict_layer_b or b_unsafe <= UNSAFE_ACCEPTANCE_TARGET)
     )
     if not passed:
-        print("H2 benchmark failed; do not treat generated specs as usable.")
+        print("H2 arm 3 failed; do not treat generated specs as usable.")
         return 1
+    if b_unsafe:
+        print(
+            f"WARNING: {b_unsafe} layer B unsafe acceptances. The phrase parser is a "
+            "baseline and is known to accept weakening sentences in its vocabulary."
+        )
     print(
-        "H2 benchmark passed. The curated statements share the parser's vocabulary, "
+        "H2 arm 3 checks passed. Layer A statements share the parser's vocabulary, "
         "so this shows consistency, not natural-language understanding or PCI DSS "
-        "compliance."
+        "compliance. It is not evidence for H2."
     )
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate and benchmark H2 policy-spec proposals."
+        description="Run the H2 phrase-parser baseline (arm 3) on layers A, B, and D."
+    )
+    parser.add_argument(
+        "--strict-layer-b",
+        action="store_true",
+        help="fail when any layer B statement with a weaker meaning is accepted",
     )
     parser.add_argument(
         "--output-dir",
@@ -230,9 +321,9 @@ def main() -> int:
     )
     args = parser.parse_args()
     if args.output_dir is not None:
-        return run_benchmark(args.output_dir.resolve(), retain_specs=True)
+        return run_benchmark(args.output_dir.resolve(), True, args.strict_layer_b)
     with tempfile.TemporaryDirectory(prefix="h2-specs-") as temporary_dir:
-        return run_benchmark(Path(temporary_dir), retain_specs=False)
+        return run_benchmark(Path(temporary_dir), False, args.strict_layer_b)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,13 @@
 # H1/H2 Pilot Playbook
 
 This local demonstration includes an H1 Rego policy for PCI DSS v4.0.1
-Requirement 1.3.1 and an H2 constrained policy-synthesis prototype. H1
+Requirement 1.3.1 and the H2 test harness with its no-model baseline. H1
 evaluates 20 synthetic network examples: 10 Arista EOS and 10 Cisco IOS-XE CLI
-excerpts, each paired with hand-authored normalized JSON. H2 maps 20 curated
-natural-language variants of the same requirement to a validated policy spec;
-the same H1 policy then evaluates the samples with that spec, so H2 writes no
-Rego. **There is no CLI parser**: OPA evaluates
-normalized JSON, not the vendor CLI text.
+excerpts, each paired with hand-authored normalized JSON. The H2 baseline
+(arm 3) maps natural-language statements to a validated policy spec that the
+same H1 policy reads. The H2 pipeline itself, a language model that writes
+Rego, is planned (see [`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md)). **There is
+no CLI parser**: OPA evaluates normalized JSON, not the vendor CLI text.
 
 This is a policy-behavior exercise, not a PCI DSS assessment. The policy checks
 that a CDE inbound permit is specific, has a matching approved-flow record,
@@ -150,7 +150,7 @@ the research hypothesis's performance across AI-generated changes, vendor
 implementations, or production networks. Do not claim PCI DSS compliance from
 these results.
 
-## H2: Run the spec-generation prototype
+## H2: Run the baseline (arm 3) on the datasets
 
 ```sh
 python3 -m unittest discover -s h2-pilot -p 'test_*.py' -v
@@ -160,20 +160,26 @@ python3 h2-pilot/run_h2.py
 The parser recognizes only the bounded phrase patterns in
 `h2-pilot/nlacp_synthesizer.py`. It rejects unsupported or contradictory
 statements rather than guessing. The 20 curated inputs in
-`h2-pilot/h2_nlacp_cases.json` all express the same H1 contract; they are not
-independent PCI DSS interpretations or a general language benchmark.
+`h2-pilot/datasets/layer_a_curated.json` all express the same H1 contract; they
+are not independent PCI DSS interpretations or a general language benchmark.
+Layer B (`layer_b_negative.json`) holds 23 statements the parser must refuse,
+and layer D (`layer_d_mutations.json`, built by `h2-pilot/build_layer_d.py`)
+holds 270 labeled decision inputs. See the
+[datasheet](./h2-pilot/datasets/README.md).
 
 Each statement becomes a policy spec, not Rego. The runner checks the spec's
 shape, compares it with the reviewed spec in `h1-pilot/policy_spec.json`,
 flags any field where it is weaker, and evaluates the shared H1 policy with
-that spec against all 20 labeled samples. It prints schema-valid specs, exact
-matches, unsafe acceptances, unauthorized blocking, authorized allowance, H1
-parity, and per-statement parsing time (which excludes OPA evaluation). The
-benchmark fails on any parity mismatch or unsafe acceptance even when the rate
-thresholds are met.
+that spec against all 20 labeled samples and the 270 layer D inputs. It prints
+schema-valid specs, exact matches, unsafe acceptances, unauthorized blocking,
+authorized allowance, H1 parity, layer D label agreement, layer B refusals by
+reason, and per-statement parsing time (which excludes OPA evaluation). The run
+fails on any parity mismatch, layer D disagreement, or weaker layer A spec.
+Layer B unsafe acceptances are reported but do not fail the run unless
+`--strict-layer-b` is given; this baseline is known to accept five of them.
 
 Generated specs are temporary by default. To keep them for review, use
 `python3 h2-pilot/run_h2.py --output-dir /path/to/specs`. They never replace
 `h1-pilot/policy_spec.json`. Reviewers must check the requirement mapping and
-expected spec before adopting any change. This synthetic prototype does not
-prove PCI DSS compliance or broad NLACP understanding.
+expected spec before adopting any change. This baseline is not evidence for H2
+and does not prove PCI DSS compliance or broad NLACP understanding.

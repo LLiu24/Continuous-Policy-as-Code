@@ -44,17 +44,63 @@ def evaluate(
     return decision["allow"], json.dumps(decision, sort_keys=True)
 
 
+def evaluate_batch(
+    inputs: list,
+    policy_path: Path = POLICY_PATH,
+    spec_path: Optional[Path] = SPEC_PATH,
+) -> list[Optional[bool]]:
+    """Evaluate many normalized inputs in one OPA call.
+
+    Returns one entry per input: True/False, or None when OPA failed or the
+    decision was unusable (callers must treat None as a block).
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="h1-batch-") as tmp:
+        batch_path = Path(tmp) / "batch.json"
+        batch_path.write_text(json.dumps({"h1_batch_inputs": inputs}))
+        command = ["opa", "eval", "--format=json", "--data", str(policy_path)]
+        if spec_path is not None:
+            command += ["--data", str(spec_path)]
+        command += [
+            "--data",
+            str(batch_path),
+            "[d | some x in data.h1_batch_inputs; d := data.h1.decision with input as x]",
+        ]
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+        except FileNotFoundError:
+            return [None] * len(inputs)
+    if result.returncode != 0:
+        return [None] * len(inputs)
+    try:
+        decisions = json.loads(result.stdout)["result"][0]["expressions"][0]["value"]
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError):
+        return [None] * len(inputs)
+    if not isinstance(decisions, list) or len(decisions) != len(inputs):
+        return [None] * len(inputs)
+    return [
+        d["allow"] if isinstance(d, dict) and isinstance(d.get("allow"), bool) else None
+        for d in decisions
+    ]
+
+
 def main() -> int:
     manifest = json.loads(MANIFEST.read_text())
     corpus_path = ROOT / manifest["sample_corpus"]
     samples = json.loads(corpus_path.read_text())["samples"]
-    if len(samples) != 20:
-        print(f"Expected 20 device samples, found {len(samples)}")
-        return 1
-
-    vendors = [sample["input"]["device"]["vendor"] for sample in samples]
-    if vendors.count("Arista") != 10 or vendors.count("Cisco") != 10:
-        print("Expected 10 Arista EOS and 10 Cisco IOS-XE samples")
+    expected = manifest["expected_counts"]
+    actual = {
+        "samples": len(samples),
+        "expected_allow": sum(sample["expected_allow"] is True for sample in samples),
+        "expected_block": sum(sample["expected_allow"] is False for sample in samples),
+        "by_vendor": {
+            vendor: sum(s["input"]["device"]["vendor"] == vendor for s in samples)
+            for vendor in expected["by_vendor"]
+        },
+    }
+    if actual != expected:
+        print(f"Sample corpus shape {actual} does not match manifest {expected}")
         return 1
 
     passed = True

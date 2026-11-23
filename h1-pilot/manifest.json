@@ -1,5 +1,14 @@
 {
   "sample_corpus": "samples/normalized_devices.json",
+  "expected_counts": {
+    "samples": 20,
+    "expected_allow": 10,
+    "expected_block": 10,
+    "by_vendor": {
+      "Arista": 10,
+      "Cisco": 10
+    }
+  },
   "fail_closed": [
     {
       "name": "incomplete normalized input",
