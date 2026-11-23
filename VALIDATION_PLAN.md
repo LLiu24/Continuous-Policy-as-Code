@@ -2,8 +2,9 @@
 
 This plan follows the hypothesis statements in the research proposal (kept
 outside this repository).
-It describes the H1 policy pilot, the constrained H2 prototype, and future H3
-work. Plans are not results, and meeting a small synthetic test target does not
+It describes the H1 policy pilot; the H2 test harness, its no-model baseline
+(arm 3), and the arm 1 language-model pipeline, which is built but not yet
+run; and future H3 work. Plans are not results, and meeting a small synthetic test target does not
 prove enterprise-wide effectiveness or PCI DSS compliance.
 
 ## H1: Block unsafe CDE inbound rules before deployment
@@ -21,7 +22,9 @@ not deny, or a permit is broader than its approval, block the change.
   See [the section reference](./pci-dss-section-1-3.md).
 - **Policy check:** the normalized input says the default inbound action is
   `deny`; every permit has specific source, destination, protocol, and port
-  fields; and the permit exactly matches an approved flow with a purpose.
+  fields; and the permit exactly matches an approved flow with a purpose. The
+  rule values come from the reviewed spec in `h1-pilot/policy_spec.json`; a
+  missing or weaker spec blocks every input.
 - **Trust boundary:** Rego checks that an approval record is present and
   matches the permit. It cannot decide whether the business purpose is truly
   necessary or whether the approval was legitimate. Those facts must be
@@ -62,6 +65,10 @@ not deny, or a permit is broader than its approval, block the change.
   overhead below 1% of CI/CD execution time. Measure a representative
   baseline before calculating overhead. Do not infer these from this fixture
   test or from Python subprocess wall time.
+- Wider check: on the 270 independently labeled mutations in H2 layer D
+  (200 expected blocks, 70 expected allows), the policy matched 270/270
+  labels. The labels come from a mutation table, not from running the policy,
+  but one author wrote them and they have not been independently reviewed.
 - The current synthetic smoke set is a policy-behavior check, not an
   independent compliance assessment, vendor-syntax validation, or evidence
   that the research targets generalize.
