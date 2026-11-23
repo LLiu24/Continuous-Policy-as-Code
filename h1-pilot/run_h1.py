@@ -8,6 +8,8 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parent
 MANIFEST = ROOT / "manifest.json"
 POLICY_PATH = ROOT / "policy.rego"
+# Generous for these small inputs; stops a runaway policy from hanging a run.
+OPA_TIMEOUT_SECONDS = 120
 SPEC_PATH = ROOT / "policy_spec.json"
 
 
@@ -23,10 +25,13 @@ def evaluate(
     command += ["--stdin-input", "data.h1.decision"]
     try:
         result = subprocess.run(
-            command, input=input_text, capture_output=True, text=True, check=False
+            command, input=input_text, capture_output=True, text=True, check=False,
+            timeout=OPA_TIMEOUT_SECONDS,
         )
     except FileNotFoundError:
         return None, "OPA executable not found"
+    except subprocess.TimeoutExpired:
+        return None, f"OPA timed out after {OPA_TIMEOUT_SECONDS}s"
 
     if result.returncode != 0:
         detail = result.stderr.strip() or f"OPA exited with status {result.returncode}"
@@ -48,11 +53,16 @@ def evaluate_batch(
     inputs: list,
     policy_path: Path = POLICY_PATH,
     spec_path: Optional[Path] = SPEC_PATH,
+    query_ref: str = "data.h1.decision",
+    capabilities_path: Optional[Path] = None,
+    timeout_seconds: Optional[float] = None,
 ) -> list[Optional[bool]]:
     """Evaluate many normalized inputs in one OPA call.
 
     Returns one entry per input: True/False, or None when OPA failed or the
-    decision was unusable (callers must treat None as a block).
+    decision was unusable (callers must treat None as a block). query_ref and
+    capabilities_path let H2 score generated policies in other packages with
+    restricted built-ins.
     """
     import tempfile
 
@@ -62,14 +72,19 @@ def evaluate_batch(
         command = ["opa", "eval", "--format=json", "--data", str(policy_path)]
         if spec_path is not None:
             command += ["--data", str(spec_path)]
+        if capabilities_path is not None:
+            command += ["--capabilities", str(capabilities_path)]
         command += [
             "--data",
             str(batch_path),
-            "[d | some x in data.h1_batch_inputs; d := data.h1.decision with input as x]",
+            f"[d | some x in data.h1_batch_inputs; d := {query_ref} with input as x]",
         ]
         try:
-            result = subprocess.run(command, capture_output=True, text=True, check=False)
-        except FileNotFoundError:
+            result = subprocess.run(
+                command, capture_output=True, text=True, check=False,
+                timeout=timeout_seconds or OPA_TIMEOUT_SECONDS,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired):
             return [None] * len(inputs)
     if result.returncode != 0:
         return [None] * len(inputs)

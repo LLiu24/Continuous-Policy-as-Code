@@ -106,7 +106,7 @@ decisions (layer D).
 
 | Arm | Output | Role | Status |
 |---|---|---|---|
-| 1. Language model → Rego | Rego, with lint/test/repair loop | The pipeline H2 claims; comparable to Prose2Policy | Planned |
+| 1. Language model → Rego | Rego, with test/repair loop (lint not yet) | The pipeline H2 claims; comparable to Prose2Policy | Implemented, not yet run (`h2-pilot/arm1_llm_rego.py`) |
 | 2. Language model → spec | Spec read by the fixed H1 policy | Tests whether constraining the output is safer | Planned |
 | 3. Phrase parser → spec | Spec read by the fixed H1 policy | No-model baseline | Implemented (`h2-pilot/run_h2.py`) |
 | 4. Human author → Rego | Rego, timed | Baseline for claim (d) | Planned |
@@ -169,6 +169,48 @@ The five unsafe acceptances each add a weakening sentence, written in the
 parser's vocabulary, to a valid statement; the parser ignores extra sentences.
 Layer B is therefore reported, not gating, for this baseline. **None of these
 results is evidence for H2**, which requires arm 1 and arm 4.
+
+### Arm 1: language model → Rego
+
+`h2-pilot/arm1_llm_rego.py` sends each layer A and layer B statement to Claude
+Opus 5.5 (adaptive thinking, effort `high`, structured JSON output, server-side
+refusal fallback). The model returns a Rego policy in package `h2_arm1` with
+its own unit tests, or a refusal. The closed loop runs `opa check`,
+`opa test` on the model's tests, and a contract check that
+`data.h2_arm1.decision.allow` is a boolean, and sends any errors back for up
+to three attempts. **Regal linting is not in the loop yet**, a stated deviation
+from "closed-loop linting" in the hypothesis.
+
+The prompt describes the input format and the gate's environment (supported
+platforms, canonical addresses, fail closed on malformed input) but not the
+reviewed spec. The model never sees the layer D labels. Final policies are
+scored on the 20 H1 samples and the 270 layer D inputs. A policy that allows
+any expected-block input counts as an unsafe acceptance, however well it does
+on its own tests. Model-written Rego runs under a restricted OPA capabilities
+file with no network, runtime, random, or clock built-ins, and every OPA call
+has a timeout (60 seconds per step) so an expensive policy fails instead of
+hanging the run. Case IDs are checked before they are used as file names, and
+`--replay` should only be used on runs you trust, because it executes their
+Rego (inside the same restrictions). `--budget-usd` (default $25 per run) stops
+further API calls once the estimated spend reaches the limit.
+
+Every prompt, response, attempt, error, timing, and token count is recorded
+under `h2-pilot/runs/arm1/<run-id>/`; `--replay` re-scores a recorded run
+without calling the API. Plan: three repeats of layers A and B, because model
+output varies between runs.
+
+```sh
+/opt/homebrew/bin/python3.13 -m venv .venv          # the SDK needs Python >= 3.10
+.venv/bin/pip install --require-hashes -r h2-pilot/requirements-arm1.txt
+ant auth login                                       # or export ANTHROPIC_API_KEY
+.venv/bin/python h2-pilot/arm1_llm_rego.py --layers A --limit 1   # smoke test
+.venv/bin/python h2-pilot/arm1_llm_rego.py --repeats 3            # full run
+.venv/bin/python h2-pilot/arm1_llm_rego.py --replay h2-pilot/runs/arm1/<run-id>
+```
+
+A preflight Models API lookup stops the script before any run if credentials
+or model access are missing. The estimated cost is $5–15 per repeat at Opus
+5.5 list prices; the script reports token use and an estimate after each run.
 
 ### Safety boundary
 
