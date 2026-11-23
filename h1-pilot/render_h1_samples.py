@@ -11,38 +11,90 @@ from run_h1 import evaluate
 
 ROOT = Path(__file__).resolve().parent
 SAMPLE_IDS = ("EOS-01", "EOS-06", "IOSXE-01", "IOSXE-06")
+# RFC 3849 IPv6 documentation range: reserved for examples, never routed.
+DOCUMENTATION_RANGE = ipaddress.IPv6Network("2001:db8::/32")
 
 
-def _ipv4_network(value: str) -> ipaddress.IPv4Network:
+def _ipv6_network(value: str) -> ipaddress.IPv6Network:
     if value.lower() == "any":
         raise ValueError("'any' does not represent a network prefix")
 
     network = ipaddress.ip_network(value, strict=True)
-    if not isinstance(network, ipaddress.IPv4Network):
-        raise ValueError(f"Only IPv4 sample addresses are supported: {value}")
-    if "/" in value and str(network) != value:
-        raise ValueError(f"CIDR must use canonical notation: {value}")
+    if not isinstance(network, ipaddress.IPv6Network):
+        raise ValueError(f"Only IPv6 sample addresses are supported: {value}")
+    if not network.subnet_of(DOCUMENTATION_RANGE):
+        raise ValueError(f"Sample addresses must be in {DOCUMENTATION_RANGE}: {value}")
+    if "/" not in value or str(network) != value:
+        raise ValueError(f"Prefix must use canonical notation: {value}")
     return network
 
 
-def eos_address(value: str) -> str:
+def _address(value: str) -> str:
     if value.lower() == "any":
         return "any"
 
-    network = _ipv4_network(value)
-    if network.prefixlen == 32:
+    network = _ipv6_network(value)
+    if network.prefixlen == 128:
         return f"host {network.network_address}"
     return str(network)
 
 
-def iosxe_address(value: str) -> str:
-    if value.lower() == "any":
-        return "any"
+# EOS and IOS-XE write IPv6 ACL addresses the same way (prefix or "host").
+# IPv6 ACLs use prefix lengths, so IOS-XE needs no wildcard-mask conversion.
+def eos_address(value: str) -> str:
+    return _address(value)
 
-    network = _ipv4_network(value)
-    if network.prefixlen == 32:
-        return f"host {network.network_address}"
-    return f"{network.network_address} {network.hostmask}"
+
+def iosxe_address(value: str) -> str:
+    return _address(value)
+
+
+RENDERABLE_PROTOCOLS = ("tcp", "udp")
+
+
+def check_renderable(cde_ingress: Mapping[str, Any]) -> None:
+    """Refuse input the ACL templates cannot render faithfully.
+
+    The templates write one "permit <protocol> <src> <dst> eq <port>" line per
+    rule and a final "deny ip any any". Anything else would be dropped or
+    rendered as invalid CLI, so the device config would not match what the
+    policy evaluated. Refusing is the fail-closed choice.
+    """
+    if cde_ingress.get("default_action") != "deny":
+        raise ValueError(
+            "Cannot render: default_action must be 'deny' "
+            f"(got {cde_ingress.get('default_action')!r}); the templates "
+            "always end with a deny line"
+        )
+    rules = cde_ingress.get("rules")
+    if not isinstance(rules, list):
+        raise ValueError("Cannot render: rules must be a list")
+    for rule in rules:
+        name = rule.get("name", "<unnamed>") if isinstance(rule, dict) else "<invalid>"
+        if not isinstance(rule, dict):
+            raise ValueError("Cannot render: each rule must be an object")
+        if rule.get("action") != "permit":
+            raise ValueError(
+                f"Cannot render rule {name!r}: only permit rules are supported; "
+                "an explicit deny would be silently dropped"
+            )
+        if rule.get("protocol") not in RENDERABLE_PROTOCOLS:
+            raise ValueError(
+                f"Cannot render rule {name!r}: protocol must be tcp or udp "
+                f"(got {rule.get('protocol')!r})"
+            )
+        port = rule.get("destination_port")
+        if not (
+            isinstance(port, str)
+            and port.isascii()
+            and port.isdigit()
+            and str(int(port)) == port
+            and 1 <= int(port) <= 65535
+        ):
+            raise ValueError(
+                f"Cannot render rule {name!r}: destination_port must be one "
+                f"port number from 1 to 65535 (got {port!r})"
+            )
 
 
 def create_environment() -> Environment:
@@ -92,6 +144,7 @@ def render_candidate(
             f"Unsupported sample platform: {device['vendor']} {device['os']}"
         )
 
+    check_renderable(sample["input"]["cde_ingress"])
     return environment.get_template(template_name).render(
         sample=sample, render_context=render_context
     )

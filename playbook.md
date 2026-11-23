@@ -29,10 +29,20 @@ Read [the PCI DSS 1.3.1 reference](./pci-dss-section-1-3.md) and
 20 CLI excerpts in `h1-pilot/samples/cli/` and their matching entries in
 `h1-pilot/samples/normalized_devices.json`.
 
-The samples are synthetic and manually authored. They have not been parsed
-with vendor software, captured from devices, or validated against a running
-EOS or IOS-XE image. The approved-flow list is treated as trusted input; Rego
-checks exact matching, not the real-world need or legitimacy of an approval.
+The samples are synthetic and manually authored. All data is dummy data:
+every IP address is IPv6 from the range reserved for documentation
+(2001:db8::/32, RFC 3849), using hex words that read as fake: CDE hosts such as
+2001:db8:cafe::10 and sources such as 2001:db8:dead:beef::/64. Each CLI file
+also starts with a `! DUMMY DATA` comment line, and each JSON input file has a
+`_dummy_data` note saying so. Every other value is visibly marked as fake:
+hostnames (`dummy-eos-01`), the ACL name (`DUMMY-CDE-IN`), flow and approval IDs
+(`DUMMY-FLOW-01`), rule names (`dummy-cde-https`), business purposes
+(`Dummy purpose: ...`), and OS versions (`0.0.0-dummy`). Vendor, OS, and
+interface names are real because the policy and CLI syntax need them. The
+samples have not been parsed with vendor software, captured from devices, or
+validated against a running EOS or IOS-XE image. The approved-flow list is
+treated as trusted input; Rego checks exact matching, not the real-world need
+or legitimacy of an approval.
 
 ## 2. Check the policy and unit tests
 
@@ -48,11 +58,11 @@ opa test h1-pilot/*.rego h1-pilot/policy_spec.json -v
 The policy reads its rule values from the reviewed spec in
 `h1-pilot/policy_spec.json` (`data.spec`). The tests cover an approved scoped
 permit, an unapproved broad permit, a non-deny default, incomplete input,
-noncanonical CIDR forms, and a missing or weakened spec, which must block. Approved-flow
-source and destination values must be valid, canonical IP/CIDR values; the
-policy rejects aliases that could otherwise be normalized differently by a
-renderer. A failed check means the policy does not match the expected behavior;
-investigate it before proceeding.
+noncanonical CIDR forms, and a missing or weakened spec, which must block.
+Approved-flow source and destination values must be valid, canonical IP/CIDR
+values; the policy rejects aliases that could otherwise be normalized
+differently by a renderer. A failed check means the policy does not match the
+expected behavior; investigate it before proceeding.
 
 These policy and sample checks also run in
 [GitHub Actions](./.github/workflows/h1-policy-check.yml) on pull requests,
@@ -99,7 +109,11 @@ The templates are
 `h1-pilot/samples/normalized_devices.json` for policy/flow values and
 `h1-pilot/render_context.json` for sample hostnames, ACL names, and interfaces.
 The renderer reuses the OPA evaluator in `h1-pilot/run_h1.py` and rejects
-noncanonical CIDR notation instead of silently normalizing it.
+noncanonical CIDR notation instead of silently normalizing it. It also refuses
+input the templates cannot render faithfully: a default other than deny,
+explicit deny rules, protocols other than tcp/udp, and ports that are not a
+single number from 1 to 65535. Without this, the rendered config could differ
+from what the policy evaluated (for example `permit ipv6 any any eq any`).
 
 Important boundary: the renderer does **not** parse the generated CLI. OPA
 evaluates the same hand-authored normalized JSON that was used to render the

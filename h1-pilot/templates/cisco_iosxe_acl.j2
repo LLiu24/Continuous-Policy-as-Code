@@ -1,11 +1,12 @@
+! DUMMY DATA - IP addresses are from the IPv6 documentation range 2001:db8::/32 (RFC 3849)
 hostname {{ render_context.hostname }}
-ip access-list extended {{ render_context.acl_name }}
+ipv6 access-list {{ render_context.acl_name }}
 {% set permit_rules = sample.input.cde_ingress.rules | selectattr("action", "equalto", "permit") | list %}
 {% for rule in permit_rules %}
- {{ loop.index * 10 }} permit {{ rule.protocol }} {{ rule.source | iosxe_address }} {{ rule.destination | iosxe_address }} eq {{ rule.destination_port }}
+ permit {{ rule.protocol }} {{ rule.source | iosxe_address }} {{ rule.destination | iosxe_address }} eq {{ rule.destination_port }} sequence {{ loop.index * 10 }}
 {% endfor %}
 {% if sample.input.cde_ingress.default_action == "deny" %}
- {{ (permit_rules | length + 1) * 10 }} deny ip any any
+ deny ipv6 any any sequence {{ (permit_rules | length + 1) * 10 }}
 {% endif %}
 interface {{ render_context.interface }}
- ip access-group {{ render_context.acl_name }} in
+ ipv6 traffic-filter {{ render_context.acl_name }} in
