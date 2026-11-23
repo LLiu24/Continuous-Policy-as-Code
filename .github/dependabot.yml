@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Proposes updates to the SHA-pinned actions in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Proposes updates to the hash-pinned template dependencies.
+  - package-ecosystem: pip
+    directory: /h1-pilot
+    schedule:
+      interval: weekly

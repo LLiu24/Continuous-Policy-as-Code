@@ -40,8 +40,9 @@ From the repository root, run:
 
 ```sh
 opa version
-opa check h1-pilot/policy.rego h1-pilot/policy_spec.json
-opa test h1-pilot/policy.rego h1-pilot/policy_test.rego h1-pilot/policy_spec.json -v
+opa fmt --list --fail h1-pilot
+opa check --strict h1-pilot/*.rego h1-pilot/policy_spec.json
+opa test h1-pilot/*.rego h1-pilot/policy_spec.json -v
 ```
 
 The policy reads its rule values from the reviewed spec in
@@ -54,9 +55,10 @@ renderer. A failed check means the policy does not match the expected behavior;
 investigate it before proceeding.
 
 These policy and sample checks also run in
-[GitHub Actions](./.github/workflows/h1-policy-check.yml) on pushes and pull
-requests that change `h1-pilot/` or this how-to. The workflow can also be
-started manually. It checks Rego syntax and tests, evaluates the 20 normalized
+[GitHub Actions](./.github/workflows/h1-policy-check.yml) on pull requests,
+and on pushes to `main`, that change `h1-pilot/` or this how-to. The workflow
+can also be started manually. It checks Rego formatting, strict syntax, and
+tests, evaluates the 20 normalized
 samples and fail-closed cases, and runs the template checks. The H2 benchmark
 runs in its own [workflow](./.github/workflows/h2-spec-check.yml). This is a CI
 test gate only; it does not approve or deploy a network

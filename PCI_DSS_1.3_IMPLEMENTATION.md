@@ -244,8 +244,9 @@ the revised requirement calls for it.
 After implementation, run from the repository root:
 
 ```sh
-opa check h1-pilot/policy.rego
-opa test h1-pilot/policy.rego h1-pilot/policy_test.rego -v
+opa fmt --list --fail h1-pilot
+opa check --strict h1-pilot/*.rego h1-pilot/policy_spec.json
+opa test h1-pilot/*.rego h1-pilot/policy_spec.json -v
 python3 h1-pilot/run_h1.py
 ```
 
@@ -608,9 +609,10 @@ and [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2).
 | [`nlacp_synthesizer.py`](./h2-pilot/nlacp_synthesizer.py) | Deterministic bounded parser plus spec shape check, exact-match check, and detection of specs weaker than the reviewed one; rejects unsupported or ambiguous statements instead of guessing. |
 | [`run_h2.py`](./h2-pilot/run_h2.py) | Checks H1 labels, checks each generated spec, evaluates the shared policy with it on all 20 normalized device examples, and reports H2 rates and timing. |
 | [`test_nlacp_synthesizer.py`](./h2-pilot/test_nlacp_synthesizer.py) | Tests accepted variants, rejected statements, malformed specs, weaker-spec detection, and list-order handling. |
-| [`requirements.txt`](./h1-pilot/requirements.txt) | Declares the Jinja2 dependency for rendering. |
-| [`.github/workflows/h1-policy-check.yml`](./.github/workflows/h1-policy-check.yml) | Runs Rego syntax/tests, H1 samples, and template checks on relevant pushes and pull requests; also supports manual runs. |
+| [`requirements.txt`](./h1-pilot/requirements.txt) | Pins Jinja2 and MarkupSafe to exact versions with hashes for rendering. |
+| [`.github/workflows/h1-policy-check.yml`](./.github/workflows/h1-policy-check.yml) | Runs Rego syntax/tests, H1 samples, and template checks on pull requests and on pushes to `main` that touch H1 files; also supports manual runs. Includes Rego formatting and strict syntax checks. |
 | [`.github/workflows/h2-spec-check.yml`](./.github/workflows/h2-spec-check.yml) | Runs the H2 parser tests and spec benchmark when H2 files or the shared policy, spec, or samples change. |
+| [`.github/dependabot.yml`](./.github/dependabot.yml) | Proposes weekly updates for the SHA-pinned actions and the hash-pinned Python dependencies. |
 
 The four examples use **one device per scenario**: EOS-01 and IOSXE-01 are
 expected to allow; EOS-06 and IOSXE-06 render broad-source permits that Rego
