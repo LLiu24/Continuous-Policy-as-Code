@@ -219,5 +219,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-Research_Continuous*.Liu.md
+Research_Continuous*.md
+Research_Continuous*.pdf
 PCI-DSS*.pdf
+
+# Local research papers (not committed)
+research/
+
+# macOS Finder metadata
+.DS_Store

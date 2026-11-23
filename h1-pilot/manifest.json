@@ -1,8 +1,28 @@
 {
   "sample_corpus": "samples/normalized_devices.json",
   "fail_closed": [
-    {"name": "incomplete normalized input", "file": "fixtures/incomplete_input.json"},
-    {"name": "malformed JSON input", "file": "fixtures/malformed.json"},
-    {"name": "missing policy file", "file": "fixtures/compliant_input.json", "policy": "policy_missing.rego"}
+    {
+      "name": "incomplete normalized input",
+      "file": "fixtures/incomplete_input.json"
+    },
+    {
+      "name": "malformed JSON input",
+      "file": "fixtures/malformed.json"
+    },
+    {
+      "name": "missing policy file",
+      "file": "fixtures/compliant_input.json",
+      "policy": "policy_missing.rego"
+    },
+    {
+      "name": "missing policy spec",
+      "file": "fixtures/compliant_input.json",
+      "spec": null
+    },
+    {
+      "name": "weakened policy spec (default permit)",
+      "file": "fixtures/compliant_input.json",
+      "spec": "fixtures/weakened_spec.json"
+    }
   ]
 }

@@ -1,9 +1,10 @@
-# PCI DSS 1.3.1: requirement, pilot implementation, and sample results
+# PCI DSS 1.3.1: requirement, H1/H2 implementation, and sample results
 
 This guide compares PCI DSS v4.0.1 Requirement 1.3.1 with the code currently
 in this repository. The pilot focuses on inbound traffic to the cardholder
-data environment (CDE). It is a synthetic demonstration, not a PCI DSS
-assessment.
+data environment (CDE). It covers both the H1 policy check and the constrained
+H2 natural-language-to-Rego prototype. These are synthetic demonstrations,
+not a PCI DSS assessment.
 
 ## Side-by-side overview
 
@@ -14,6 +15,10 @@ assessment.
 The policy implementation is in [`h1-pilot/policy.rego`](./h1-pilot/policy.rego).
 The source requirement text and the pilot's stated scope are in
 [`pci-dss-section-1-3.md`](./pci-dss-section-1-3.md).
+
+H2 is a policy-authoring experiment for this same control, not another PCI DSS
+requirement and not a separate natural-language access-control policy (NLACP)
+for every device.
 
 ## How 1.3.1 maps to the code
 
@@ -37,6 +42,86 @@ synthetic CLI fixture. **There is still no EOS or IOS-XE CLI parser**:
 OPA does not inspect the generated CLI, and neither runner deploys to a
 device. The exact text comparison is a template check for those four examples,
 not proof that a real device would enforce the configuration.
+
+## H2: requirement-level NLACP to a reviewed policy spec
+
+NLACP belongs at the **policy-intent level**. A reviewed natural-language
+statement describes the control and its approved interpretation; a
+generator turns that intent into a policy spec, a short JSON document with the
+rule values. One fixed, reviewed Rego policy reads the spec and evaluates
+normalized configuration inputs from many in-scope devices. H2 writes no Rego.
+Devices are policy inputs, not separate NLACP prompts.
+
+```mermaid
+flowchart LR
+    REQ["PCI DSS 1.3.1<br/>plus reviewed interpretation"]
+    INTENT["One canonical NLACP<br/>for this policy intent"]
+    SPEC["Candidate policy spec<br/>schema-checked, not active"]
+    REVIEWED["Reviewed spec<br/>policy_spec.json"]
+    DEVICE["Each device's normalized<br/>candidate input"]
+    EVAL["Shared versioned Rego<br/>reads data.spec"]
+    RESULT["Per-device allow/block<br/>and findings"]
+
+    REQ --> INTENT --> SPEC -. "human review" .-> REVIEWED --> EVAL --> RESULT
+    DEVICE --> EVAL
+```
+
+The reviewed spec is [`policy_spec.json`](./h1-pilot/policy_spec.json), and
+[`policy.rego`](./h1-pilot/policy.rego) reads it as `data.spec`. The policy
+refuses a spec that is missing, malformed, or weaker than that baseline (for
+example a permit default or a dropped exact-match field), and refusal blocks
+every input. Decisions with the reviewed spec are identical to the earlier
+hardcoded policy on all 20 samples, violation messages included.
+
+In the current H2 test corpus, the single policy intent is expressed as **20
+curated paraphrases** in [`h2_nlacp_cases.json`](./h2-pilot/h2_nlacp_cases.json).
+They vary the wording of the same inbound-CDE rule: scope, deny by default,
+allow approved flows only, exactly match source/destination/protocol/port,
+use specific addresses, and require a business purpose. All 20 should map to
+the reviewed spec. They are parser test cases, not 20 device-specific
+policies or a production requirement to maintain 20 prompts.
+
+[`nlacp_synthesizer.py`](./h2-pilot/nlacp_synthesizer.py) uses a deterministic
+bounded phrase grammar; it is not an LLM or a general-purpose language
+understander. Its vocabulary is built from the same phrases as the test cases.
+It rejects unsupported, incomplete, or conflicting wording. Each spec it
+produces is schema-checked, compared with the reviewed spec, and checked for
+any field where it would accept more than the reviewed spec.
+
+[`run_h2.py`](./h2-pilot/run_h2.py) checks the H1 baseline, then evaluates the
+shared policy with each generated spec against the same 20 normalized H1
+device examples. Thus, 20 wording test cases × 20 device examples produce 400
+benchmark decisions. This all-to-all run is a reproducible test design; it
+does not mean every device needs its own NLACP. Generated specs are temporary
+unless `--output-dir` is supplied, and the runner never activates them.
+
+### H2 results and limits
+
+One local run produced:
+
+| Measure | Result | Research target |
+|---|---:|---:|
+| Schema-valid specs | 20/20 (100%) | >= 90% |
+| Exact match with reviewed spec | 20/20 | Required by this prototype |
+| Unsafe acceptances | 0 | 0 |
+| Unauthorized examples blocked | 200/200 (100%) | >= 95% |
+| Authorized examples allowed | 200/200 (100%) | >= 85% |
+| Decisions matching H1 | 400/400 (100%) | Exact parity required by this prototype |
+| NLACP-to-validated-spec time | 0.087 ms median; 0.100 ms p95 | No numeric synthesis-velocity target |
+
+The timing covers parsing and spec checks in Python only; it excludes OPA
+evaluation. It was measured with Python 3.9.6 and OPA 1.22.2. The GitHub
+Actions workflows pin the same OPA version (1.22.2) but use Python 3.11. The
+thresholds are adapted from
+Prose2Policy's reported metrics; see [`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md).
+
+This result shows consistency on the curated phrases and H1 fixtures. It does
+not demonstrate general natural-language understanding, independent
+interpretation of PCI DSS, AI-generated policy, a speedup over manual
+authoring, production device behavior, or PCI DSS compliance. The added
+specific-address, exact-match, and business-purpose constraints are the H1
+pilot's operational interpretation; they are not all literal phrases in
+Requirement 1.3.1.
 
 ## Hypothetical change to PCI DSS 1.3.1
 
@@ -159,8 +244,9 @@ the revised requirement calls for it.
 After implementation, run from the repository root:
 
 ```sh
-opa check h1-pilot/policy.rego
-opa test h1-pilot/policy.rego h1-pilot/policy_test.rego -v
+opa fmt --list --fail h1-pilot
+opa check --strict h1-pilot/*.rego h1-pilot/policy_spec.json
+opa test h1-pilot/*.rego h1-pilot/policy_spec.json -v
 python3 h1-pilot/run_h1.py
 ```
 
@@ -195,10 +281,11 @@ The expected allows (`EOS-01`–`EOS-05` and `IOSXE-01`–`IOSXE-05`) have a
 specific permit matching an approved flow and a `deny` default in the
 normalized input.
 
-The runner also exercised three fail-closed cases: incomplete JSON, malformed
-JSON, and a missing policy file. It reported **3/3 blocked**. The malformed
-input and missing policy are evaluation errors, not normal policy-denial
-decisions; the runner reports those as errors that block the simulated gate.
+The runner also exercised five fail-closed cases: incomplete JSON, malformed
+JSON, a missing policy file, a missing policy spec, and a weakened spec with a
+permit default. It reported **5/5 blocked**. The missing and weakened specs are
+blocked by the policy itself. The malformed input and missing policy are
+evaluation errors, not normal policy-denial decisions; the runner reports those as errors that block the simulated gate.
 
 To reproduce the sample gate from the repository root:
 
@@ -207,7 +294,7 @@ python3 h1-pilot/run_h1.py
 ```
 
 In the run summarized here, the command reported all 20 sample decisions and
-all three fail-closed checks as passing (OPA CLI 1.22.2).
+all five fail-closed checks as passing (OPA CLI 1.22.2).
 
 ## What these results do—and do not—show
 
@@ -353,15 +440,17 @@ An expiry event makes an exception invalid for new generation or deployment
 until it is reapproved. Rego does not remove a rule already installed on a
 device; removal or rollback still needs a controlled change and deployment.
 
-### Current H1 pilot mapped to the same workflow
+### Current H1/H2 pilot mapped to the same workflow
 
-The next diagram keeps the ideal workflow's six phases, step order, and
-connections. Status is encoded by border only:
+The next diagram maps the current pilot into the ideal workflow's six phases.
+The H2 candidate spec also feeds the policy evaluator for the benchmark; it is
+not activated. Status is encoded by border only:
 **thick solid** means implemented and verified within the synthetic pilot
 scope; **thin solid** means partial/demo implementation; **dotted** means no
-implementation. All nodes use black borders and white fills. Each step shows
-its actual filename, or says that no file exists. The summary below lists the
-remaining gaps.
+implementation. H2 is only a constrained local spec generator; it is not
+general AI authoring or activation. All nodes use black borders and white
+fills. Each step shows its actual filename, or says that no file exists. The
+summary below lists the remaining gaps.
 
 ```mermaid
 flowchart TD
@@ -375,10 +464,10 @@ flowchart TD
     end
     subgraph P2["Phase II: Policy Authoring & Approval"]
         direction LR
-        AI["Draft Policy Changes<br/>Not implemented; planned only<br/><br/><small>VALIDATION_PLAN.md</small>"]
-        TESTS["Policy Tests Pass<br/>Synthetic sample scope only<br/><br/><small>h1-pilot/policy_test.rego<br/>h1-pilot/test_render_h1_samples.py<br/>.github/workflows/h1-policy-check.yml</small>"]
+        H2GEN["Draft H2 Policy Spec<br/>Bounded local parser; no LLM<br/><br/><small>h2-pilot/nlacp_synthesizer.py</small>"]
+        TESTS["H1/H2 Synthetic Validation<br/>Rego/Python tests, sample gates, benchmark<br/><br/><small>h1-pilot/policy_test.rego<br/>h2-pilot/test_nlacp_synthesizer.py<br/>h2-pilot/run_h2.py<br/>.github/workflows/h1-policy-check.yml<br/>.github/workflows/h2-spec-check.yml</small>"]
         APPROVE{"Approve Policy Release<br/><br/><small>No implementation file</small>"}
-        BUNDLE["Static Policy File<br/>No release bundle<br/><br/><small>h1-pilot/policy.rego</small>"]
+        BUNDLE["Static Policy and Spec Files<br/>No release bundle<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/policy_spec.json</small>"]
     end
     subgraph P3["Phase III: Intent & Candidate Generation"]
         direction LR
@@ -391,8 +480,8 @@ flowchart TD
     end
     subgraph P4["Phase IV: Security & Compliance"]
         direction LR
-        OPA["Evaluate Normalized JSON<br/>Rendered CLI is not parsed<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/run_h1.py</small>"]
-        BLOCK["Fail Simulated Gate<br/>Local or CI test failure<br/><br/><small>h1-pilot/run_h1.py</small>"]
+        OPA["Evaluate Normalized JSON<br/>Shared policy with reviewed or candidate spec; CLI not parsed<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/run_h1.py<br/>h2-pilot/run_h2.py</small>"]
+        BLOCK["Fail Simulated Gate<br/>Local or CI test failure<br/><br/><small>h1-pilot/run_h1.py<br/>h2-pilot/run_h2.py</small>"]
         EXPIRED["Detect Expired Exceptions<br/><br/><small>No implementation file</small>"]
     end
     subgraph P5["Phase V: Progressive Delivery"]
@@ -412,9 +501,9 @@ flowchart TD
     SRC --> MON --> VERIFY_SRC
     VERIFY_SRC -->|"confirmed"| RECORD
     VERIFY_SRC -. "unconfirmed" .-> PENDING
-    RECORD --> AI --> TESTS --> APPROVE
+    RECORD --> H2GEN --> TESTS --> APPROVE
     APPROVE -->|"approved"| BUNDLE
-    APPROVE -. "revision requested" .-> AI
+    APPROVE -. "revision requested" .-> H2GEN
     APPROVE -. "not approved" .-> PENDING
     BUNDLE --> OPA
 
@@ -427,6 +516,7 @@ flowchart TD
     EX --> TIMER
     TIMER --> OPA
     OPA -. "policy failure" .-> BLOCK
+    H2GEN --> OPA
     OPA -. "expired exception" .-> EXPIRED
     EXPIRED --> BLOCK
     EXPIRED -.-> REMEDIATE
@@ -441,18 +531,19 @@ flowchart TD
     classDef partial fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000;
     classDef absent fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray:1 2,color:#000000;
     class TESTS implemented;
-    class SRC,VERIFY_SRC,RECORD,BUNDLE,BASE,INV,RESOLVE,TEMPLATE,OPA,BLOCK partial;
-    class MON,PENDING,AI,APPROVE,EX,NORMALIZE,EXPIRED,ROUTE,AUTO,HUMAN,REJECT,DEPLOY,VERIFY_NET,TIMER,REMEDIATE absent;
+    class SRC,VERIFY_SRC,RECORD,H2GEN,BUNDLE,BASE,INV,RESOLVE,TEMPLATE,OPA,BLOCK partial;
+    class MON,PENDING,APPROVE,EX,NORMALIZE,EXPIRED,ROUTE,AUTO,HUMAN,REJECT,DEPLOY,VERIFY_NET,TIMER,REMEDIATE absent;
 ```
 
-In the pilot, `TESTS` has a thick solid border because the Rego tests and four
-template-output checks run successfully for their synthetic inputs. Partial
-steps have thin solid borders because they do not form a parsed, automated
-deployment pipeline. Dotted-border steps have no implementation file. The
-GitHub Actions workflow runs checks only; there is no automated source-update
-monitor or AI authoring, production intent schema, exception/inventory
-integration, CLI parser, risk-based approval, device deployment, live
-verification, or expiry automation.
+In the pilot, `TESTS` has a thick solid border because the Rego tests, H1
+sample gate, four template-output checks, H2 parser tests, and H2 benchmark
+run successfully for their synthetic inputs. Partial steps have thin solid
+borders because they do not form a parsed, automated deployment pipeline.
+Dotted-border steps have no implementation file. The GitHub Actions workflow
+runs tests and the H2 benchmark only. There is no automated source-update
+monitor or general AI/LLM authoring, production intent schema,
+exception/inventory integration, CLI parser, risk-based approval, device
+deployment, live verification, or expiry automation.
 
 ### Example intent values
 
@@ -508,13 +599,20 @@ and [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2).
 | [`render_context.json`](./h1-pilot/render_context.json) | Render-only metadata for the four examples: hostname, ACL name, and interface. |
 | [`arista_eos_acl.j2`](./h1-pilot/templates/arista_eos_acl.j2) | Turns permit rules and the default action into Arista EOS CLI syntax. |
 | [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2) | Turns the same fields into Cisco IOS-XE syntax, including converting IPv4 CIDR prefixes to wildcard masks. |
-| [`policy.rego`](./h1-pilot/policy.rego) | Checks normalized JSON, including canonical approved-flow source and destination addresses, and returns allow/block plus violations. It does not parse the generated CLI. |
-| [`policy_test.rego`](./h1-pilot/policy_test.rego) | Exercises allowed and blocked policy inputs, including noncanonical IPv4 and IPv6 wildcard CIDR aliases. |
+| [`policy.rego`](./h1-pilot/policy.rego) | Checks normalized JSON against the rule values in `data.spec`, including canonical approved-flow source and destination addresses, and returns allow/block plus violations. Refuses a missing or weakened spec. It does not parse the generated CLI. |
+| [`policy_spec.json`](./h1-pilot/policy_spec.json) | The reviewed policy spec: default action, exact-match and specific-address fields, business-purpose requirement, and supported platforms. |
+| [`policy_test.rego`](./h1-pilot/policy_test.rego) | Exercises allowed and blocked policy inputs, including noncanonical IPv4 and IPv6 wildcard CIDR aliases and missing or weakened specs. |
 | [`run_h1.py`](./h1-pilot/run_h1.py) | Existing 20-sample gate; its `evaluate` function is reused by the render demonstration. |
 | [`test_render_h1_samples.py`](./h1-pilot/test_render_h1_samples.py) | Verifies that all four generated configurations exactly match their sample CLI fixtures and that both vendor renderers reject noncanonical IPv4 CIDRs. |
 | [`render_h1_samples.py`](./h1-pilot/render_h1_samples.py) | Selects four distinct samples, rejects noncanonical IPv4 CIDR notation rather than normalizing it, renders each with its vendor template, compares output with the matching CLI fixture, then calls the existing policy evaluator with the sample JSON. |
-| [`requirements.txt`](./h1-pilot/requirements.txt) | Declares the Jinja2 dependency for rendering. |
-| [`.github/workflows/h1-policy-check.yml`](./.github/workflows/h1-policy-check.yml) | Runs Rego syntax/tests, the 20-sample gate, and four-sample template checks on relevant pushes and pull requests; also supports manual runs. |
+| [`h2_nlacp_cases.json`](./h2-pilot/h2_nlacp_cases.json) | H2 test corpus: 20 curated phrasings of one policy intent plus its expected spec; not one NLACP per device. |
+| [`nlacp_synthesizer.py`](./h2-pilot/nlacp_synthesizer.py) | Deterministic bounded parser plus spec shape check, exact-match check, and detection of specs weaker than the reviewed one; rejects unsupported or ambiguous statements instead of guessing. |
+| [`run_h2.py`](./h2-pilot/run_h2.py) | Checks H1 labels, checks each generated spec, evaluates the shared policy with it on all 20 normalized device examples, and reports H2 rates and timing. |
+| [`test_nlacp_synthesizer.py`](./h2-pilot/test_nlacp_synthesizer.py) | Tests accepted variants, rejected statements, malformed specs, weaker-spec detection, and list-order handling. |
+| [`requirements.txt`](./h1-pilot/requirements.txt) | Pins Jinja2 and MarkupSafe to exact versions with hashes for rendering. |
+| [`.github/workflows/h1-policy-check.yml`](./.github/workflows/h1-policy-check.yml) | Runs Rego syntax/tests, H1 samples, and template checks on pull requests and on pushes to `main` that touch H1 files; also supports manual runs. Includes Rego formatting and strict syntax checks. |
+| [`.github/workflows/h2-spec-check.yml`](./.github/workflows/h2-spec-check.yml) | Runs the H2 parser tests and spec benchmark when H2 files or the shared policy, spec, or samples change. |
+| [`.github/dependabot.yml`](./.github/dependabot.yml) | Proposes weekly updates for the SHA-pinned actions and the hash-pinned Python dependencies. |
 
 The four examples use **one device per scenario**: EOS-01 and IOSXE-01 are
 expected to allow; EOS-06 and IOSXE-06 render broad-source permits that Rego
@@ -597,17 +695,18 @@ exception evaluation.
 
 ### Requirement-to-Rego stages, triggers, sample inputs/outputs, and tools
 
-Tools are illustrative alternatives, not selected dependencies. AI drafting
-uses the verified, versioned requirement record and existing approved policy
-patterns; its output remains a proposal until checks pass and a compliance
-reviewer approves it.
+Tools are illustrative alternatives, not all selected dependencies. The
+implemented H2 prototype is deterministic and local, not AI/LLM drafting. Any
+future AI-generated output must remain a proposal until checks pass and a
+compliance reviewer approves it.
 
 | Stage | Example trigger | Sample input | Sample output | Up to 3 illustrative tools |
 |---|---|---|---|---|
 | Detect source update | Official PCI DSS publication, erratum, or version notice | Current source/version and candidate new source/version | Pending update record with source link, version, and changed clause | Official PCI SSC notices, RSS/Atom reader, GRC update queue |
 | Verify applicability | New update record created | Authoritative text, edition, clause, and current control mapping | Confirmed requirement record, or pending item; no policy change when unclear | ServiceNow GRC, Archer, OneTrust |
 | Record control and traceability | Compliance verification is complete | Exact source citation, clause ID, interpretation, acceptance criteria | Versioned record with control ID and planned test cases | Git, OSCAL, YAML/JSON schema |
-| AI-assisted draft | Verified record is approved for drafting | Requirement record plus existing Rego and policy tests | Proposed control mapping, Rego diff, and test additions | GitHub Copilot, approved internal LLM service, retrieval over approved control docs |
+| Constrained H2 spec proposal (implemented) | Run `h2-pilot/run_h2.py` | One of 20 curated NLACP statements and the reviewed spec | Candidate spec, schema and weaker-than-reviewed checks, and 20-sample evaluation with the shared policy | Local parser, OPA CLI |
+| AI-assisted draft (future option) | Verified record is approved for drafting | Requirement record plus existing Rego and policy tests | Proposed control mapping, Rego diff, and test additions | GitHub Copilot, approved internal LLM service, retrieval over approved control docs |
 | Validate draft | AI proposal or reviewer edits are committed to a branch | Rego policy, tests, acceptance cases, and diff | `opa check`/`opa test` results; failures keep the draft out of the active bundle | OPA CLI, Conftest, GitHub Actions |
 | Approve and activate | Tests pass; review requested | Source-to-policy traceability, code diff, and test report | Compliance approval and a versioned policy bundle, or requested revisions | GitHub PR review, GitLab approval rules, ServiceNow GRC |
 
@@ -617,7 +716,7 @@ Example requirement-update values:
 |---|---|
 | Trigger | `source_update.detected`, candidate PCI DSS edition/erratum |
 | Verified input | `requirement_id: PCI-DSS-1.3.1`, authoritative edition, exact clause text, applicability decision |
-| AI draft output | Proposed Rego rule and positive/negative tests linked to the requirement record |
+| Future AI draft output | Proposed Rego rule and positive/negative tests linked to the requirement record |
 | Validation output | `opa check: pass`; `opa test: pass` (or failures and no merge) |
 | Approval output | Compliance reviewer approval tied to the policy commit and source version |
 | If not verified or approved | `status: pending`; the previously approved policy bundle remains active |
@@ -657,13 +756,14 @@ The proposed values travel through the stages as follows:
 | CI action | Routine and low risk may proceed automatically; exception/high risk requires human approval; a policy failure blocks |
 | Deployment/verification output | Device acknowledgement plus pass/drift result tied to the change reference |
 
-The current repository implements only a small portion of this target: Rego,
-Rego tests, hand-authored normalized samples, the 20-case runner, a Jinja2
-demonstration that renders four sample configs, and a GitHub Actions workflow
-that runs the policy, sample, and template checks. It does not yet contain a
-production intent schema, a CLI parser/normalizer that feeds the rendered
-artifact back into Rego, inventory integration, risk-based approval, device
-deployment, or drift/expiry automation. The sample values are fixtures, not
-hard-coded production policy: in a future implementation, flow values belong
-in versioned intent data, templates render device syntax, and Rego checks
-general rules over the normalized candidate and approval metadata.
+The current repository implements a small H1 pilot and a constrained H2
+feasibility prototype: active Rego driven by a reviewed spec file, Rego tests, hand-authored normalized
+device samples, the H1 sample gate, four template-rendered CLI examples, and a
+deterministic NLACP-to-spec proposal runner with a 20-by-20 benchmark against
+one spec-driven policy. H2 specs are not activated. The repository does not yet contain a production
+intent schema, a CLI parser/normalizer that feeds rendered artifacts back
+into Rego, inventory integration, risk-based approval, device deployment, or
+drift/expiry automation. The sample values are fixtures, not hard-coded
+production policy: in a future implementation, flow values belong in
+versioned intent data, templates render device syntax, and Rego checks general
+rules over the normalized candidate and approval metadata.

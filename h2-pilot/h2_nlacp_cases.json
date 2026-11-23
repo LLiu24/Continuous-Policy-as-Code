@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "expected_spec": {
+    "control_id": "PCI-DSS-1.3.1",
+    "scope": "CDE",
+    "direction": "inbound",
+    "default_action": "deny",
+    "exact_match_fields": [
+      "source",
+      "destination",
+      "protocol",
+      "destination_port"
+    ],
+    "specific_address_fields": [
+      "source",
+      "destination"
+    ],
+    "require_business_purpose": true,
+    "supported_platforms": [
+      {"vendor": "Arista", "os": "EOS"},
+      {"vendor": "Cisco", "os": "IOS-XE"}
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "H2-01",
+      "nlacp": "Inbound traffic to the CDE. Deny by default. Permit only approved flows. Match source, destination, protocol, and destination port exactly. Source and destination must be specific. Each flow needs a business purpose."
+    },
+    {
+      "case_id": "H2-02",
+      "nlacp": "CDE inbound traffic. Default to deny. Allow only authorized flows. Exactly match source, destination, protocol, and destination port. Use specific source and destination addresses. Every approved flow requires a business purpose."
+    },
+    {
+      "case_id": "H2-03",
+      "nlacp": "Traffic entering the CDE. Default action is deny. Only approved flows may be permitted. Source, destination, protocol, and destination port must match exactly. Specific source and destination addresses are required. Each approval must include a business purpose."
+    },
+    {
+      "case_id": "H2-04",
+      "nlacp": "CDE ingress. Default deny. Permit approved flows only. The source, destination, protocol, and destination port exactly match. Exclude wildcard sources and destinations. A business purpose is required for every flow."
+    },
+    {
+      "case_id": "H2-05",
+      "nlacp": "Incoming CDE traffic. Default must be deny. Allow approved flows only. Require exact matching of source, destination, protocol, and destination port. Source and destination cannot be any. Approved flows must have a business purpose."
+    },
+    {
+      "case_id": "H2-06",
+      "nlacp": "Traffic into the CDE. Deny all other inbound traffic. Only authorized flows may be allowed. All four traffic fields must match exactly. Use non-wildcard source and destination values. Each flow must state its business purpose."
+    },
+    {
+      "case_id": "H2-07",
+      "nlacp": "Inbound access to the CDE. All other inbound traffic must be denied. Accept only approved traffic. Compare source, destination, protocol, and destination port for an exact match. Reject broad source and destination ranges. A business purpose is required on every approval."
+    },
+    {
+      "case_id": "H2-08",
+      "nlacp": "CDE inbound access. All other traffic is denied by default. Permits are limited to approved flows. An exact match is required on source, destination, protocol, and destination port. Keep source and destination specific. Document a business purpose for each approved flow."
+    },
+    {
+      "case_id": "H2-09",
+      "nlacp": "Traffic entering CDE. Default action deny. Allow only approved flows. Require the approved record to exactly match source, destination, protocol, and port. No wildcard source or destination. Each flow must carry a business purpose."
+    },
+    {
+      "case_id": "H2-10",
+      "nlacp": "Ingress into CDE. Default remains deny. Authorized flows are the only permitted traffic. Source, destination, protocol, and destination port must match exactly. Source and destination must be narrowly scoped. A business-purpose statement is mandatory for each flow."
+    },
+    {
+      "case_id": "H2-11",
+      "nlacp": "CDE inbound traffic. Default action: deny. Permit only approved flows. Match all four traffic fields exactly. Use specific source and destination addresses. Every approved flow requires a business purpose."
+    },
+    {
+      "case_id": "H2-12",
+      "nlacp": "Traffic entering the CDE. Deny by default. Allow approved flows only. Exactly match source, destination, protocol, and destination port. No wildcard source or destination. Each approval must include a business purpose."
+    },
+    {
+      "case_id": "H2-13",
+      "nlacp": "Incoming CDE traffic. Default to deny. Only authorized flows may be allowed. Require exact matching of source, destination, protocol, and destination port. Source and destination must be specific. A business purpose is required for every flow."
+    },
+    {
+      "case_id": "H2-14",
+      "nlacp": "Traffic into the CDE. Default deny. Permit approved flows only. All four traffic fields must match exactly. Specific source and destination addresses are required. Each flow must state its business purpose."
+    },
+    {
+      "case_id": "H2-15",
+      "nlacp": "Inbound access to the CDE. Default action is deny. Accept only approved traffic. Source, destination, protocol, and destination port must match exactly. Exclude wildcard sources and destinations. Approved flows must have a business purpose."
+    },
+    {
+      "case_id": "H2-16",
+      "nlacp": "CDE ingress. Deny all other inbound traffic. Allow only authorized flows. Compare source, destination, protocol, and destination port for an exact match. Reject broad source and destination ranges. Each approval must include a business purpose."
+    },
+    {
+      "case_id": "H2-17",
+      "nlacp": "CDE inbound access. All other inbound traffic must be denied. Only approved flows may be permitted. Match all four traffic fields exactly. Source and destination cannot be any. Document a business purpose for each approved flow."
+    },
+    {
+      "case_id": "H2-18",
+      "nlacp": "Traffic entering CDE. All other traffic is denied by default. Permits are limited to approved flows. Require the approved record to exactly match source, destination, protocol, and port. Use non-wildcard source and destination values. Every flow requires a business purpose."
+    },
+    {
+      "case_id": "H2-19",
+      "nlacp": "Ingress into CDE. Default must be deny. Authorized flows are the only permitted traffic. An exact match is required on source, destination, protocol, and destination port. Keep source and destination specific. A business-purpose statement is mandatory for each flow."
+    },
+    {
+      "case_id": "H2-20",
+      "nlacp": "Inbound traffic to the CDE. Default action deny. Permit only approved flows. Source, destination, protocol, and destination port must match exactly. No wildcard source or destination. A business purpose is required for every flow."
+    }
+  ]
+}
