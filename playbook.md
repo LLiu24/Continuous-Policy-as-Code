@@ -1,10 +1,12 @@
-# H1 Pilot Playbook
+# H1/H2 Pilot Playbook
 
-This local demonstration evaluates 20 synthetic network examples against a
-small Rego policy for PCI DSS v4.0.1 Requirement 1.3.1. It includes 10 Arista
-EOS and 10 Cisco IOS-XE CLI excerpts, each paired with a hand-authored
-normalized JSON input. An optional Jinja2 demonstration renders four of those
-inputs into sample CLI text. **There is no CLI parser**: OPA evaluates the
+This local demonstration includes an H1 Rego policy for PCI DSS v4.0.1
+Requirement 1.3.1 and an H2 constrained policy-synthesis prototype. H1
+evaluates 20 synthetic network examples: 10 Arista EOS and 10 Cisco IOS-XE CLI
+excerpts, each paired with hand-authored normalized JSON. H2 maps 20 curated
+natural-language variants of the same requirement to a validated policy spec;
+the same H1 policy then evaluates the samples with that spec, so H2 writes no
+Rego. **There is no CLI parser**: OPA evaluates
 normalized JSON, not the vendor CLI text.
 
 This is a policy-behavior exercise, not a PCI DSS assessment. The policy checks
@@ -16,10 +18,9 @@ recorded business purpose is actually necessary and approved.
 
 - A checkout of this repository.
 - OPA CLI (`opa version`).
-- Python 3.9 or later (`python3 --version`); the runner uses only the standard
-  library.
-- Jinja2 is needed only for the optional template demonstration below; install
-  it with `python3 -m pip install -r h1-pilot/requirements.txt`.
+- Python 3.9 or later (`python3 --version`).
+- Jinja2 is needed only for the optional template demonstration; install it
+  with `python3 -m pip install -r h1-pilot/requirements.txt`.
 
 ## 1. Review the requirement and examples
 
@@ -39,12 +40,14 @@ From the repository root, run:
 
 ```sh
 opa version
-opa check h1-pilot/policy.rego
-opa test h1-pilot/policy.rego h1-pilot/policy_test.rego -v
+opa check h1-pilot/policy.rego h1-pilot/policy_spec.json
+opa test h1-pilot/policy.rego h1-pilot/policy_test.rego h1-pilot/policy_spec.json -v
 ```
 
-The tests cover an approved scoped permit, an unapproved broad permit, a
-non-deny default, incomplete input, and noncanonical CIDR forms. Approved-flow
+The policy reads its rule values from the reviewed spec in
+`h1-pilot/policy_spec.json` (`data.spec`). The tests cover an approved scoped
+permit, an unapproved broad permit, a non-deny default, incomplete input,
+noncanonical CIDR forms, and a missing or weakened spec, which must block. Approved-flow
 source and destination values must be valid, canonical IP/CIDR values; the
 policy rejects aliases that could otherwise be normalized differently by a
 renderer. A failed check means the policy does not match the expected behavior;
@@ -54,8 +57,10 @@ These policy and sample checks also run in
 [GitHub Actions](./.github/workflows/h1-policy-check.yml) on pushes and pull
 requests that change `h1-pilot/` or this how-to. The workflow can also be
 started manually. It checks Rego syntax and tests, evaluates the 20 normalized
-samples and fail-closed cases, and runs the optional template checks. This is
-a CI test gate only; it does not approve or deploy a network change.
+samples and fail-closed cases, and runs the template checks. The H2 benchmark
+runs in its own [workflow](./.github/workflows/h2-spec-check.yml). This is a CI
+test gate only; it does not approve or deploy a network
+change.
 
 ## 3. Run the synthetic sample gate
 
@@ -63,9 +68,9 @@ a CI test gate only; it does not approve or deploy a network change.
 python3 h1-pilot/run_h1.py
 ```
 
-The current example set has 10 expected allows, 10 expected blocks, and three
-fail-closed checks (incomplete JSON, malformed JSON, and a missing policy
-file). The runner reports each result and exits non-zero if an expected
+The current example set has 10 expected allows, 10 expected blocks, and five
+fail-closed checks (incomplete JSON, malformed JSON, a missing policy file, a
+missing policy spec, and a weakened spec with a permit default). The runner reports each result and exits non-zero if an expected
 decision differs.
 
 The Python wrapper is a simulated gate. An OPA execution error or unusable
@@ -121,10 +126,38 @@ and any failures or deviations. Report counts with denominators:
 
 - Non-compliant cases blocked / 10.
 - Compliant cases allowed / 10.
-- Fail-closed checks blocked / 3.
+- Fail-closed checks blocked / 5.
 
 If measuring time, label Python runner duration as whole local script
 wall-time, not OPA engine latency. This small, synthetic set cannot establish
 the research hypothesis's performance across AI-generated changes, vendor
 implementations, or production networks. Do not claim PCI DSS compliance from
 these results.
+
+## H2: Run the spec-generation prototype
+
+```sh
+python3 -m unittest discover -s h2-pilot -p 'test_*.py' -v
+python3 h2-pilot/run_h2.py
+```
+
+The parser recognizes only the bounded phrase patterns in
+`h2-pilot/nlacp_synthesizer.py`. It rejects unsupported or contradictory
+statements rather than guessing. The 20 curated inputs in
+`h2-pilot/h2_nlacp_cases.json` all express the same H1 contract; they are not
+independent PCI DSS interpretations or a general language benchmark.
+
+Each statement becomes a policy spec, not Rego. The runner checks the spec's
+shape, compares it with the reviewed spec in `h1-pilot/policy_spec.json`,
+flags any field where it is weaker, and evaluates the shared H1 policy with
+that spec against all 20 labeled samples. It prints schema-valid specs, exact
+matches, unsafe acceptances, unauthorized blocking, authorized allowance, H1
+parity, and per-statement parsing time (which excludes OPA evaluation). The
+benchmark fails on any parity mismatch or unsafe acceptance even when the rate
+thresholds are met.
+
+Generated specs are temporary by default. To keep them for review, use
+`python3 h2-pilot/run_h2.py --output-dir /path/to/specs`. They never replace
+`h1-pilot/policy_spec.json`. Reviewers must check the requirement mapping and
+expected spec before adopting any change. This synthetic prototype does not
+prove PCI DSS compliance or broad NLACP understanding.

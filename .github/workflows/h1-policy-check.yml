@@ -34,10 +34,10 @@ jobs:
           version: "1.0.0"
 
       - name: Check Rego syntax
-        run: opa check h1-pilot/policy.rego
+        run: opa check h1-pilot/policy.rego h1-pilot/policy_spec.json
 
       - name: Run Rego tests
-        run: opa test h1-pilot/policy.rego h1-pilot/policy_test.rego -v
+        run: opa test h1-pilot/policy.rego h1-pilot/policy_test.rego h1-pilot/policy_spec.json -v
 
       - name: Run normalized sample gate
         run: python h1-pilot/run_h1.py

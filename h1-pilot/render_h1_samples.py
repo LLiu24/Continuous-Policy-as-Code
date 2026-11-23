@@ -119,7 +119,7 @@ def main() -> int:
         fixture_matches = candidate == expected_config.read_text()
 
         actual_allow, detail = evaluate(
-            json.dumps(sample["input"]), ROOT / "policy.rego"
+            json.dumps(sample["input"])
         )
         expected_allow = sample["expected_allow"]
         case_passed = (

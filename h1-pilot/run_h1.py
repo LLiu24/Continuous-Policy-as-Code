@@ -7,18 +7,20 @@ from typing import Optional
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = ROOT / "manifest.json"
+POLICY_PATH = ROOT / "policy.rego"
+SPEC_PATH = ROOT / "policy_spec.json"
 
 
-def evaluate(input_text: str, policy_path: Path) -> tuple[Optional[bool], str]:
-    command = [
-        "opa",
-        "eval",
-        "--format=json",
-        "--data",
-        str(policy_path),
-        "--stdin-input",
-        "data.h1.decision",
-    ]
+def evaluate(
+    input_text: str,
+    policy_path: Path = POLICY_PATH,
+    spec_path: Optional[Path] = SPEC_PATH,
+) -> tuple[Optional[bool], str]:
+    """Evaluate one normalized input. spec_path=None evaluates with no spec."""
+    command = ["opa", "eval", "--format=json", "--data", str(policy_path)]
+    if spec_path is not None:
+        command += ["--data", str(spec_path)]
+    command += ["--stdin-input", "data.h1.decision"]
     try:
         result = subprocess.run(
             command, input=input_text, capture_output=True, text=True, check=False
@@ -55,7 +57,6 @@ def main() -> int:
         print("Expected 10 Arista EOS and 10 Cisco IOS-XE samples")
         return 1
 
-    policy_path = ROOT / "policy.rego"
     passed = True
     compliant_total = compliant_allowed = 0
     noncompliant_total = noncompliant_blocked = 0
@@ -66,7 +67,7 @@ def main() -> int:
         source_path = ROOT / "samples" / sample["source_config"]
         if source_path.is_file():
             input_text = json.dumps(sample["input"])
-            actual_allow, detail = evaluate(input_text, policy_path)
+            actual_allow, detail = evaluate(input_text)
             source_exists = True
         else:
             actual_allow = False
@@ -102,7 +103,13 @@ def main() -> int:
     for check in manifest["fail_closed"]:
         input_path = ROOT / check["file"]
         policy_path = ROOT / check.get("policy", "policy.rego")
-        actual_allow, detail = evaluate(input_path.read_text(), policy_path)
+        if "spec" not in check:
+            spec_path: Optional[Path] = SPEC_PATH
+        elif check["spec"] is None:
+            spec_path = None
+        else:
+            spec_path = ROOT / check["spec"]
+        actual_allow, detail = evaluate(input_path.read_text(), policy_path, spec_path)
         blocked = actual_allow is not True
         failure_total += 1
         failure_blocked += int(blocked)
