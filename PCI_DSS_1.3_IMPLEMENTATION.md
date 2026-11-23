@@ -2,9 +2,10 @@
 
 This guide compares PCI DSS v4.0.1 Requirement 1.3.1 with the code currently
 in this repository. The pilot focuses on inbound traffic to the cardholder
-data environment (CDE). It covers both the H1 policy check and the constrained
-H2 natural-language-to-Rego prototype. These are synthetic demonstrations,
-not a PCI DSS assessment.
+data environment (CDE). It covers the H1 policy check and the H2 test harness
+with its no-model baseline. The H2 pipeline itself (a language model that
+translates a requirement into Rego) is planned, not yet built. These are
+synthetic demonstrations, not a PCI DSS assessment.
 
 ## Side-by-side overview
 
@@ -43,13 +44,22 @@ OPA does not inspect the generated CLI, and neither runner deploys to a
 device. The exact text comparison is a template check for those four examples,
 not proof that a real device would enforce the configuration.
 
-## H2: requirement-level NLACP to a reviewed policy spec
+## H2: requirement-level NLACP, harness, and baseline
+
+H2 tests whether an automated pipeline can translate a reviewed
+natural-language requirement into Rego that compiles, blocks and allows the
+right scenarios, and never accepts a weaker policy. The testable hypothesis and
+its four arms (language model to Rego, language model to spec, phrase-parser
+baseline, and a timed human author) are in
+[`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md). **Only the harness and the
+phrase-parser baseline (arm 3) exist so far; the results below are not evidence
+for H2.**
 
 NLACP belongs at the **policy-intent level**. A reviewed natural-language
-statement describes the control and its approved interpretation; a
-generator turns that intent into a policy spec, a short JSON document with the
-rule values. One fixed, reviewed Rego policy reads the spec and evaluates
-normalized configuration inputs from many in-scope devices. H2 writes no Rego.
+statement describes the control and its approved interpretation. In arm 3, a
+fixed phrase matcher turns that intent into a policy spec, a short JSON
+document with the rule values, and one fixed, reviewed Rego policy reads the
+spec and evaluates normalized configuration inputs from many in-scope devices.
 Devices are policy inputs, not separate NLACP prompts.
 
 ```mermaid
@@ -74,7 +84,7 @@ every input. Decisions with the reviewed spec are identical to the earlier
 hardcoded policy on all 20 samples, violation messages included.
 
 In the current H2 test corpus, the single policy intent is expressed as **20
-curated paraphrases** in [`h2_nlacp_cases.json`](./h2-pilot/h2_nlacp_cases.json).
+curated paraphrases** in [`layer_a_curated.json`](./h2-pilot/datasets/layer_a_curated.json).
 They vary the wording of the same inbound-CDE rule: scope, deny by default,
 allow approved flows only, exactly match source/destination/protocol/port,
 use specific addresses, and require a business purpose. All 20 should map to
@@ -95,18 +105,22 @@ benchmark decisions. This all-to-all run is a reproducible test design; it
 does not mean every device needs its own NLACP. Generated specs are temporary
 unless `--output-dir` is supplied, and the runner never activates them.
 
-### H2 results and limits
+### Arm 3 (baseline) results and limits
 
-One local run produced:
+One local run of the phrase-parser baseline produced:
 
 | Measure | Result | Research target |
 |---|---:|---:|
 | Schema-valid specs | 20/20 (100%) | >= 90% |
 | Exact match with reviewed spec | 20/20 | Required by this prototype |
-| Unsafe acceptances | 0 | 0 |
+| Unsafe acceptances (layer A specs) | 0 | 0 |
 | Unauthorized examples blocked | 200/200 (100%) | >= 95% |
 | Authorized examples allowed | 200/200 (100%) | >= 85% |
 | Decisions matching H1 | 400/400 (100%) | Exact parity required by this prototype |
+| Layer D: reviewed policy matches labels | 270/270 | 100% |
+| Layer D: generated specs match labels | 5,400/5,400 | 100% |
+| Layer B refused | 18/23 (78.3%) | Reported |
+| Layer B unsafe acceptances | **5** | 0 |
 | NLACP-to-validated-spec time | 0.087 ms median; 0.100 ms p95 | No numeric synthesis-velocity target |
 
 The timing covers parsing and spec checks in Python only; it excludes OPA
@@ -115,7 +129,16 @@ Actions workflows pin the same OPA version (1.22.2) but use Python 3.11. The
 thresholds are adapted from
 Prose2Policy's reported metrics; see [`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md).
 
-This result shows consistency on the curated phrases and H1 fixtures. It does
+Layer B exposes a real parser weakness. Five statements (H2B-04 to H2B-08) add
+one weakening sentence, written in the parser's own vocabulary, to an otherwise
+valid statement, for example "A business purpose cannot be required." The
+parser checks that each required phrase is present but ignores extra
+sentences, so it accepts them. The spec it returns is still the strict reviewed
+spec, but it accepted text whose meaning is weaker. Layer B is therefore
+reported rather than gating for this baseline (`--strict-layer-b` makes it
+gate).
+
+The layer A result shows consistency on the curated phrases and H1 fixtures. It does
 not demonstrate general natural-language understanding, independent
 interpretation of PCI DSS, AI-generated policy, a speedup over manual
 authoring, production device behavior, or PCI DSS compliance. The added
@@ -448,7 +471,7 @@ The H2 candidate spec also feeds the policy evaluator for the benchmark; it is
 not activated. Status is encoded by border only:
 **thick solid** means implemented and verified within the synthetic pilot
 scope; **thin solid** means partial/demo implementation; **dotted** means no
-implementation. H2 is only a constrained local spec generator; it is not
+implementation. H2 currently has only its phrase-parser baseline; it is not
 general AI authoring or activation. All nodes use black borders and white
 fills. Each step shows its actual filename, or says that no file exists. The
 summary below lists the remaining gaps.
@@ -465,7 +488,7 @@ flowchart TD
     end
     subgraph P2["Phase II: Policy Authoring & Approval"]
         direction LR
-        H2GEN["Draft H2 Policy Spec<br/>Bounded local parser; no LLM<br/><br/><small>h2-pilot/nlacp_synthesizer.py</small>"]
+        H2GEN["Draft H2 Policy Spec<br/>Baseline phrase parser; model arms planned<br/><br/><small>h2-pilot/nlacp_synthesizer.py</small>"]
         TESTS["H1/H2 Synthetic Validation<br/>Rego/Python tests, sample gates, benchmark<br/><br/><small>h1-pilot/policy_test.rego<br/>h2-pilot/test_nlacp_synthesizer.py<br/>h2-pilot/run_h2.py<br/>.github/workflows/h1-policy-check.yml<br/>.github/workflows/h2-spec-check.yml</small>"]
         APPROVE{"Approve Policy Release<br/><br/><small>No implementation file</small>"}
         BUNDLE["Static Policy and Spec Files<br/>No release bundle<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/policy_spec.json</small>"]
@@ -609,7 +632,9 @@ and [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2).
 | [`run_h1.py`](./h1-pilot/run_h1.py) | Existing 20-sample gate; its `evaluate` function is reused by the render demonstration. |
 | [`test_render_h1_samples.py`](./h1-pilot/test_render_h1_samples.py) | Verifies that all four generated configurations exactly match their sample CLI fixtures, that both vendor renderers reject noncanonical prefixes, IPv4, and addresses outside 2001:db8::/32, and that unrenderable rule shapes are refused. |
 | [`render_h1_samples.py`](./h1-pilot/render_h1_samples.py) | Selects four distinct samples, rejects noncanonical prefixes and any address outside the IPv6 documentation range rather than normalizing it, refuses input the templates cannot render faithfully (a non-deny default, explicit deny rules, protocols other than tcp/udp, or anything but one port number), renders each with its vendor template, compares output with the matching CLI fixture, then calls the existing policy evaluator with the sample JSON. |
-| [`h2_nlacp_cases.json`](./h2-pilot/h2_nlacp_cases.json) | H2 test corpus: 20 curated phrasings of one policy intent plus its expected spec; not one NLACP per device. |
+| [`datasets/`](./h2-pilot/datasets/README.md) | Frozen dummy-data datasets with a datasheet and SHA-256 hashes: layer A (20 curated phrasings of one intent), layer B (23 statements to refuse), layer D (270 labeled mutation inputs). |
+| [`build_layer_d.py`](./h2-pilot/build_layer_d.py) | Generates layer D from the compliant H1 samples; labels come from its mutation table, not from the policy. |
+| [`test_datasets.py`](./h2-pilot/test_datasets.py) | Checks dataset hashes, that layer D matches a fresh build, label consistency, and dummy-only addresses. |
 | [`nlacp_synthesizer.py`](./h2-pilot/nlacp_synthesizer.py) | Deterministic bounded parser plus spec shape check, exact-match check, and detection of specs weaker than the reviewed one; rejects unsupported or ambiguous statements instead of guessing. |
 | [`run_h2.py`](./h2-pilot/run_h2.py) | Checks H1 labels, checks each generated spec, evaluates the shared policy with it on all 20 normalized device examples, and reports H2 rates and timing. |
 | [`test_nlacp_synthesizer.py`](./h2-pilot/test_nlacp_synthesizer.py) | Tests accepted variants, rejected statements, malformed specs, weaker-spec detection, and list-order handling. |
@@ -704,7 +729,7 @@ not implement exception evaluation.
 ### Requirement-to-Rego stages, triggers, sample inputs/outputs, and tools
 
 Tools are illustrative alternatives, not all selected dependencies. The
-implemented H2 prototype is deterministic and local, not AI/LLM drafting. Any
+implemented H2 arm is a deterministic local baseline, not AI/LLM drafting. Any
 future AI-generated output must remain a proposal until checks pass and a
 compliance reviewer approves it.
 
@@ -713,7 +738,7 @@ compliance reviewer approves it.
 | Detect source update | Official PCI DSS publication, erratum, or version notice | Current source/version and candidate new source/version | Pending update record with source link, version, and changed clause | Official PCI SSC notices, RSS/Atom reader, GRC update queue |
 | Verify applicability | New update record created | Authoritative text, edition, clause, and current control mapping | Confirmed requirement record, or pending item; no policy change when unclear | ServiceNow GRC, Archer, OneTrust |
 | Record control and traceability | Compliance verification is complete | Exact source citation, clause ID, interpretation, acceptance criteria | Versioned record with control ID and planned test cases | Git, OSCAL, YAML/JSON schema |
-| Constrained H2 spec proposal (implemented) | Run `h2-pilot/run_h2.py` | One of 20 curated NLACP statements and the reviewed spec | Candidate spec, schema and weaker-than-reviewed checks, and 20-sample evaluation with the shared policy | Local parser, OPA CLI |
+| H2 baseline spec proposal (arm 3, implemented) | Run `h2-pilot/run_h2.py` | One of 20 curated NLACP statements and the reviewed spec | Candidate spec, schema and weaker-than-reviewed checks, and 20-sample evaluation with the shared policy | Local parser, OPA CLI |
 | AI-assisted draft (future option) | Verified record is approved for drafting | Requirement record plus existing Rego and policy tests | Proposed control mapping, Rego diff, and test additions | GitHub Copilot, approved internal LLM service, retrieval over approved control docs |
 | Validate draft | AI proposal or reviewer edits are committed to a branch | Rego policy, tests, acceptance cases, and diff | `opa check`/`opa test` results; failures keep the draft out of the active bundle | OPA CLI, Conftest, GitHub Actions |
 | Approve and activate | Tests pass; review requested | Source-to-policy traceability, code diff, and test report | Compliance approval and a versioned policy bundle, or requested revisions | GitHub PR review, GitLab approval rules, ServiceNow GRC |
@@ -764,11 +789,13 @@ The proposed values travel through the stages as follows:
 | CI action | Routine and low risk may proceed automatically; exception/high risk requires human approval; a policy failure blocks |
 | Deployment/verification output | Device acknowledgement plus pass/drift result tied to the change reference |
 
-The current repository implements a small H1 pilot and a constrained H2
-feasibility prototype: active Rego driven by a reviewed spec file, Rego tests, hand-authored normalized
-device samples, the H1 sample gate, four template-rendered CLI examples, and a
-deterministic NLACP-to-spec proposal runner with a 20-by-20 benchmark against
-one spec-driven policy. H2 specs are not activated. The repository does not yet contain a production
+The current repository implements a small H1 pilot and the H2 test harness:
+active Rego driven by a reviewed spec file, Rego tests, hand-authored
+normalized device samples, the H1 sample gate, four template-rendered CLI
+examples, frozen H2 datasets (layers A, B, and D), and the deterministic
+phrase-parser baseline (H2 arm 3). The language-model arms and the timed human
+baseline that H2 needs are not built yet, and no generated spec is activated.
+The repository does not yet contain a production
 intent schema, a CLI parser/normalizer that feeds rendered artifacts back
 into Rego, inventory integration, risk-based approval, device deployment, or
 drift/expiry automation. The sample values are fixtures, not hard-coded

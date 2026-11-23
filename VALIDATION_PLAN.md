@@ -66,82 +66,117 @@ not deny, or a permit is broader than its approval, block the change.
   independent compliance assessment, vendor-syntax validation, or evidence
   that the research targets generalize.
 
-## H2: Generate and test a policy spec from written access rules
+## H2: Translate a written requirement into tested Rego
 
-### In plain language
+### Revised hypothesis (testable form)
 
-The prototype accepts a narrow, predefined set of PCI DSS 1.3.1 inbound-CDE
-statements and turns each one into a policy spec: a small JSON document with
-the rule values (default action, fields that must match exactly, fields that
-need specific addresses, business-purpose requirement, supported platforms).
-It does not write Rego. One reviewed H1 policy reads the spec from data and
-evaluates the H1 examples with it. A person reviews any proposed spec;
-generated specs are never activated automatically.
+The proposal's H2 assumed its own outcome ("cuts policy update cycles from days
+to minutes", "removes manual authoring bottlenecks", "stops silent compliance
+drift") and had no metric that could catch a policy that compiles and passes
+its own tests but is weaker than the requirement. The testable form is:
 
-This changes the proposal's H2 wording from "synthesize Rego" to "generate a
-schema-valid policy spec". Keeping the policy logic fixed means a generator can
-only get a value wrong, never the code, and reviewers approve a short JSON diff.
+> **H2:** An automated pipeline that uses a language model to translate a
+> reviewed natural-language access requirement (PCI DSS 1.3.1, inbound CDE)
+> into Rego, with closed-loop validation (`opa check`, Regal lint, and unit
+> tests, with up to *k* repair attempts), will:
+> (a) produce policies that compile without manual edits in >= 90% of cases;
+> (b) block >= 95% and allow >= 85% of independently labeled scenarios;
+> (c) accept **no** policy weaker than the requirement, and refuse invalid or
+> contradictory requirements; and
+> (d) take less author time than a person writing the same policy by hand.
+>
+> **Null:** the pipeline misses any of (a)–(c), or is not faster than manual
+> authoring.
 
-### Implemented prototype
+"Days to minutes", "removes bottlenecks", and "stops silent compliance drift"
+are dropped from H2. Each would need its own measurement (for example, time
+from a requirement change to a validated policy, under H3).
 
-- `h1-pilot/policy_spec.json` is the reviewed spec. `h1-pilot/policy.rego`
-  reads it as `data.spec` and refuses any spec that is missing, malformed, or
-  weaker than this baseline (for example `default_action: permit` or a dropped
-  exact-match field). Refusal blocks every input.
-- `h2-pilot/h2_nlacp_cases.json` contains 20 curated variants of the same
-  requirement and the expected spec.
-- `h2-pilot/nlacp_synthesizer.py` is a deterministic local parser, not an LLM
-  or general natural-language parser. It rejects unknown vocabulary, missing
-  control clauses, conflicting or overly broad instructions, and statements
-  longer than 2,000 characters. Its vocabulary is built from the same phrases
-  as the 20 test cases, so passing them shows consistency only.
-- `check_spec_shape` is the schema check (keys, types, allowed values).
-  `permissive_differences` lists every way a spec accepts more than the
-  reviewed one. `validate_policy_spec` is the activation contract: shape check
-  plus an exact match with the reviewed spec.
-- `h2-pilot/run_h2.py` first checks the H1 baseline, then checks each
-  generated spec and evaluates the shared policy with it against all 20 H1
-  samples: 400 decisions in total. Specs are temporary by default;
-  `--output-dir` keeps them for human review.
+The 90%, 95%, and 85% thresholds are adapted from Prose2Policy (Gupta and
+Sreenivasamurthy, 2026), which reported a 95.3% compile rate, a 98.9%
+negative-test pass rate, and an 82.2% positive-test pass rate on the ACRE
+dataset. The 85% target is higher than Prose2Policy's own result. Prose2Policy
+generated its tests from the same extracted elements as its policies; here the
+scenarios are labeled independently (layer D) to avoid correlated errors.
 
-### Run and interpret H2
+### Arms
 
-```sh
-python3 -m unittest discover -s h2-pilot -p 'test_*.py' -v
-python3 h2-pilot/run_h2.py
-```
+Every arm runs on the same statements (layers A and B) and the same labeled
+decisions (layer D).
+
+| Arm | Output | Role | Status |
+|---|---|---|---|
+| 1. Language model → Rego | Rego, with lint/test/repair loop | The pipeline H2 claims; comparable to Prose2Policy | Planned |
+| 2. Language model → spec | Spec read by the fixed H1 policy | Tests whether constraining the output is safer | Planned |
+| 3. Phrase parser → spec | Spec read by the fixed H1 policy | No-model baseline | Implemented (`h2-pilot/run_h2.py`) |
+| 4. Human author → Rego | Rego, timed | Baseline for claim (d) | Planned |
+
+Only dummy data is sent to a language model. This keeps network details out of
+an AI service, the information-disclosure risk the proposal cites from
+NIST AI 600-1. Live model runs belong in a manual or scheduled workflow that
+saves raw prompts and outputs; pull-request CI replays recorded outputs.
+
+### Metrics
 
 | Metric | Target | What it measures |
 |---|---|---|
-| Schema-valid specs | >= 90% | Generated specs that pass the shape check (replaces compile rate) |
-| Exact spec match | reported; 100% required in this prototype | Specs identical to the reviewed spec, ignoring list order |
-| Unsafe acceptances | 0 | Specs weaker than the reviewed spec in any field |
-| Unauthorized cases blocked | >= 95% | Over expected-block samples × schema-valid specs |
-| Authorized cases allowed | >= 85% | Over expected-allow samples × schema-valid specs |
-| Decisions matching H1 | 100% required | Same allow/block as the reviewed spec |
+| Compile rate, first pass and after repair | >= 90% (first pass reported separately) | Arm 1 policies that pass `opa check` without manual edits |
+| Repair attempts | reported | Attempts needed per statement |
+| Schema-valid specs | >= 90% | Arms 2–3: specs that pass the shape check |
+| Unauthorized scenarios blocked | >= 95% | Layer D expected-block inputs × policies |
+| Authorized scenarios allowed | >= 85% | Layer D expected-allow inputs × policies |
+| Unsafe acceptances | 0 | Policies or specs weaker than the requirement; layer B statements with a weaker meaning that are accepted |
+| Correct refusals | reported | Layer B statements refused, grouped by reason |
+| Author time | lower than arm 4 | Wall time and hands-on time per statement |
 
-The 95% and 85% thresholds and the 90% schema-valid threshold are adapted from
-the metrics reported by Prose2Policy (Gupta and Sreenivasamurthy, 2026): 95.3%
-compile rate, 98.9% negative-test pass rate, and 82.2% positive-test pass rate
-on the ACRE dataset. The 85% authorized target is higher than Prose2Policy's
-own result. Because H2 now produces a spec, its numbers are not directly
-comparable with Prose2Policy's compile rate; that paper is cited for the
-metrics and for validating extracted fields against a schema before use.
+### Datasets
 
-The reported per-statement timing covers parsing and spec checks only; it
-excludes OPA evaluation. The prototype has no manual-authoring baseline and
-no numeric synthesis-velocity target, so it does not demonstrate a speedup or
-support a “days to minutes” claim. The curated, synthetic examples test
-consistency with this H1 pilot, not broad natural-language understanding,
-independent control interpretation, production-network behavior, or PCI DSS
-compliance.
+`h2-pilot/datasets/` holds three frozen, dummy-data datasets with a
+[datasheet](./h2-pilot/datasets/README.md) and SHA-256 hashes: layer A, 20
+curated phrasings of the requirement; layer B, 23 statements that must be
+refused; layer D, 270 labeled decision inputs made by mutating the 10
+compliant H1 samples (labels come from a mutation table, not from the policy).
+The labels have not yet been checked by a second, independent labeller.
+
+### Implemented so far: arm 3 and the shared harness
+
+- `h1-pilot/policy_spec.json` is the reviewed spec, and `h1-pilot/policy.rego`
+  reads it as `data.spec`. The policy refuses a missing, malformed, or weaker
+  spec, which blocks every input. Arms 2 and 3 use this fixed policy.
+- `h2-pilot/nlacp_synthesizer.py` (arm 3) is a fixed phrase matcher, not a
+  language model. Its vocabulary is built from the layer A phrases, so its
+  layer A result shows consistency only.
+- `h2-pilot/run_h2.py` runs arm 3 on all three layers and checks the reviewed
+  policy against the layer D labels.
+
+```sh
+python3 -m unittest discover -s h2-pilot -p 'test_*.py' -v
+python3 h2-pilot/run_h2.py                    # layer B reported, not gating
+python3 h2-pilot/run_h2.py --strict-layer-b   # fail on layer B unsafe acceptances
+```
+
+Arm 3 results (2026-11-22, OPA 1.22.2):
+
+| Measure | Result |
+|---|---|
+| Layer A exact spec match | 20/20 |
+| Layer D: reviewed policy matches labels | 270/270 |
+| Layer D: arm 3 specs match labels | 5,400/5,400 |
+| Layer B refused | 18/23 (78.3%) |
+| Layer B unsafe acceptances | 5 |
+
+The five unsafe acceptances each add a weakening sentence, written in the
+parser's vocabulary, to a valid statement; the parser ignores extra sentences.
+Layer B is therefore reported, not gating, for this baseline. **None of these
+results is evidence for H2**, which requires arm 1 and arm 4.
 
 ### Safety boundary
 
-This is a supervised feasibility prototype, not an autonomous policy-writing
-or deployment service. A reviewer must approve the requirement mapping,
-expected cases, and any spec change. The local prototype makes no network
-calls and does not activate or deploy a generated spec.
+H2 is supervised research, not an autonomous policy-writing or deployment
+service. A reviewer must approve the requirement mapping, labeled scenarios,
+and any generated policy or spec before it is used. Generated output is never
+activated or deployed automatically. Arm 3 makes no network calls; the model
+arms send only dummy data.
 
 ## H3: Help reviewers understand and prioritize risky changes
 

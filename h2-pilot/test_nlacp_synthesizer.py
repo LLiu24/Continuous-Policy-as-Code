@@ -15,7 +15,7 @@ from nlacp_synthesizer import (
 
 
 ROOT = Path(__file__).resolve().parent
-CORPUS_PATH = ROOT / "h2_nlacp_cases.json"
+CORPUS_PATH = ROOT / "datasets" / "layer_a_curated.json"
 
 
 class NLACPSynthesizerTests(unittest.TestCase):
