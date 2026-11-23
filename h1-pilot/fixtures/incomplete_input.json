@@ -1,5 +1,6 @@
 {
-  "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+  "_dummy_data": "DUMMY DATA - every IP address is from the IPv6 documentation range 2001:db8::/32 (RFC 3849); names, IDs, purposes, and versions are invented.",
+  "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
   "cde_ingress": {
     "default_action": "deny",
     "approved_flows": []

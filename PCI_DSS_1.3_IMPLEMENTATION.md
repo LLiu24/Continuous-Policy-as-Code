@@ -138,7 +138,7 @@ hypothetical wording change, not a claim about the current PCI DSS text.
 | Validation | `.github/workflows/h1-policy-check.yml`; `opa check`; `opa test`; `h1-pilot/run_h1.py` | Run the checks in CI and confirm the expected decision for every sample. |
 
 The CLI review matters because the current files are not all equivalent:
-16 of the 20 CLI snippets contain `deny ip any any`; `EOS-07` and `IOSXE-07`
+16 of the 20 CLI snippets contain `deny ipv6 any any`; `EOS-07` and `IOSXE-07`
 have an inbound ACL but no explicit deny line; `EOS-10` and `IOSXE-10` have
 no inbound ACL attached. Yet **none** of the 20 normalized sample records
 currently contains a deny-action rule. The current policy checks the
@@ -156,11 +156,12 @@ In the pilot's [`eos-01.cfg`](./h1-pilot/samples/cli/eos-01.cfg), the
 illustrative rule is:
 
 ```text
-ip access-list CDE-IN
-   10 permit tcp 198.51.100.0/24 host 10.20.0.10 eq 443
-   20 deny ip any any
+! DUMMY DATA - IP addresses are from the IPv6 documentation range 2001:db8::/32 (RFC 3849)
+ipv6 access-list DUMMY-CDE-IN
+   10 permit tcp 2001:db8:dead:beef::/64 host 2001:db8:cafe::10 eq 443
+   20 deny ipv6 any any
 interface Ethernet1
-   ip access-group CDE-IN in
+   ipv6 access-group DUMMY-CDE-IN in
 ```
 
 Read this as a narrow inbound TCP/443 permit from one source subnet to one
@@ -168,8 +169,8 @@ destination host, followed by an explicit deny for other IP traffic. The
 `Ethernet1` attachment marks the ACL direction as inbound. The paired
 normalized sample in
 [`normalized_devices.json`](./h1-pilot/samples/normalized_devices.json)
-represents the host as `10.20.0.10/32`, sets `default_action` to `deny`, and
-associates the permit with `FLOW-01`.
+represents the host as `2001:db8:cafe::10/128`, sets `default_action` to
+`deny`, and associates the permit with `DUMMY-FLOW-01`.
 
 The Rego policy checks the normalized representation, for example:
 
@@ -189,14 +190,14 @@ business need or approval itself is legitimate.
 
 For the hypothetical revision above, the implementation needs to represent
 the explicit deny rule as data and require it in Rego. For example, the
-normalized `rules` array could encode the EOS line `deny ip any any` like this:
+normalized `rules` array could encode the EOS line `deny ipv6 any any` like this:
 
 ```json
 {
   "name": "deny-all",
   "source": "any",
   "destination": "any",
-  "protocol": "ip",
+  "protocol": "ipv6",
   "destination_port": "any",
   "action": "deny"
 }
@@ -238,7 +239,7 @@ the revised requirement calls for it.
 | Enforce explicit deny in policy | Update [`h1-pilot/policy.rego`](./h1-pilot/policy.rego) to require an explicit catch-all deny rule, in addition to the current checks. The current rule schema already allows `action: "deny"`, but the policy does not currently require such a rule. |
 | Represent configuration evidence | Update [`h1-pilot/samples/normalized_devices.json`](./h1-pilot/samples/normalized_devices.json) and [`h1-pilot/fixtures/compliant_input.json`](./h1-pilot/fixtures/compliant_input.json) to include normalized deny-rule records where they exist. Keep absent deny rules absent in negative examples. |
 | Prove both outcomes | Update [`h1-pilot/policy_test.rego`](./h1-pilot/policy_test.rego) with an allow case containing an explicit catch-all deny and a deny case where it is missing. Review expected results in the sample corpus; add an isolated sample if existing negative cases fail for multiple reasons. |
-| Review the vendor CLI evidence | The 16 snippets already containing `deny ip any any` can remain as examples; keep `EOS-07`/`IOSXE-07` and `EOS-10`/`IOSXE-10` as negative examples or add separate corrected examples. This pilot still has no parser, so the JSON-to-CLI correspondence remains manually authored. |
+| Review the vendor CLI evidence | The 16 snippets already containing `deny ipv6 any any` can remain as examples; keep `EOS-07`/`IOSXE-07` and `EOS-10`/`IOSXE-10` as negative examples or add separate corrected examples. This pilot still has no parser, so the JSON-to-CLI correspondence remains manually authored. |
 | Re-run and explain results | Run the checks below and update [`playbook.md`](./playbook.md) and the implementation/results guide. [`h1-pilot/run_h1.py`](./h1-pilot/run_h1.py) and [`h1-pilot/manifest.json`](./h1-pilot/manifest.json) need no change if the corpus shape and number of samples remain the same. |
 
 After implementation, run from the repository root:
@@ -334,8 +335,8 @@ presence of an explicit deny line in the CLI.
 A second example is **BGP route filtering**. A router's prefix-list or route
 policy can filter which prefixes are accepted from or advertised to a peer.
 Rego can check a proposed routing change against approved intent—for example,
-that a peer is only sent the approved `10.20.0.0/16` prefix and not a broader
-unapproved prefix. The router's route filter still enforces the rule at
+that a peer is only sent the approved `2001:db8:cafe::/48` prefix and not a
+broader unapproved prefix. The router's route filter still enforces the rule at
 runtime; Rego is the pre-change check.
 
 ## Ideal automated workflow: intent to deployed change
@@ -368,7 +369,7 @@ flowchart TD
     subgraph P3["Phase III: Intent & Candidate Generation"]
         direction LR
         BASE["Set Baseline Intent<br/>Normal desired state<br/><br/><small>proposed: intents/cde-ingress.yml</small>"]
-        EX["Scope Exception Intent<br/>Reason, approval, validity window<br/><br/><small>proposed: intents/exceptions/EXC-1042.yml</small>"]
+        EX["Scope Exception Intent<br/>Reason, approval, validity window<br/><br/><small>proposed: intents/exceptions/DUMMY-EXC-1042.yml</small>"]
         INV["Load Device Inventory<br/>Targets and capabilities<br/><br/><small>proposed: inventory/devices.yml</small>"]
         RESOLVE["Resolve Target Intent<br/>Apply active scoped overlay<br/><br/><small>proposed: src/resolve_intent.py</small>"]
         TEMPLATE["Render Device Configuration<br/>Vendor-specific templates<br/><br/><small>proposed: templates/arista_eos_acl.j2<br/>templates/cisco_iosxe_acl.j2</small>"]
@@ -548,21 +549,24 @@ deployment, live verification, or expiry automation.
 ### Example intent values
 
 The following YAML is illustrative input data, not a schema implemented by
-the current pilot. The addresses are documentation ranges, as in the
-synthetic samples.
+the current pilot. The addresses are documentation ranges. The synthetic samples
+use only the IPv6 range reserved for documentation (2001:db8::/32, RFC 3849),
+with hex words that read as fake: CDE hosts in 2001:db8:cafe::/48 and sources
+such as 2001:db8:dead:beef::/64. Names, IDs,
+purposes, and versions carry a visible `dummy` marker.
 
 ```yaml
-intent_id: cde-ingress-baseline
+intent_id: dummy-cde-ingress-baseline
 scope:
   zone: CDE
 default_action: deny
 approved_flows:
-  - id: FLOW-01
-    source: 198.51.100.0/24
-    destination: 10.20.0.10/32
+  - id: DUMMY-FLOW-01
+    source: 2001:db8:dead:beef::/64
+    destination: 2001:db8:cafe::10/128
     protocol: tcp
     destination_port: "443"
-    business_purpose: Approved application HTTPS access
+    business_purpose: Dummy purpose: approved application HTTPS access
 ```
 
 ### Vendor-neutral intent template example
@@ -582,8 +586,8 @@ permit {{ flow.protocol }} source {{ flow.source }} destination {{ flow.destinat
 With the sample intent values, the vendor-neutral rendered result is:
 
 ```text
-acl cde-ingress-baseline direction inbound
-permit tcp source 198.51.100.0/24 destination 10.20.0.10/32 port 443
+acl dummy-cde-ingress-baseline direction inbound
+permit tcp source 2001:db8:dead:beef::/64 destination 2001:db8:cafe::10/128 port 443
 deny all
 ```
 
@@ -597,14 +601,14 @@ and [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2).
 |---|---|
 | [`normalized_devices.json`](./h1-pilot/samples/normalized_devices.json) | Shared structured sample data: flow fields, device platform, and expected policy outcome. |
 | [`render_context.json`](./h1-pilot/render_context.json) | Render-only metadata for the four examples: hostname, ACL name, and interface. |
-| [`arista_eos_acl.j2`](./h1-pilot/templates/arista_eos_acl.j2) | Turns permit rules and the default action into Arista EOS CLI syntax. |
-| [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2) | Turns the same fields into Cisco IOS-XE syntax, including converting IPv4 CIDR prefixes to wildcard masks. |
+| [`arista_eos_acl.j2`](./h1-pilot/templates/arista_eos_acl.j2) | Turns permit rules and the default action into an Arista EOS IPv6 ACL. |
+| [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2) | Turns the same fields into a Cisco IOS-XE IPv6 ACL (trailing `sequence` numbers, applied with `ipv6 traffic-filter`). |
 | [`policy.rego`](./h1-pilot/policy.rego) | Checks normalized JSON against the rule values in `data.spec`, including canonical approved-flow source and destination addresses, and returns allow/block plus violations. Refuses a missing or weakened spec. It does not parse the generated CLI. |
 | [`policy_spec.json`](./h1-pilot/policy_spec.json) | The reviewed policy spec: default action, exact-match and specific-address fields, business-purpose requirement, and supported platforms. |
 | [`policy_test.rego`](./h1-pilot/policy_test.rego) | Exercises allowed and blocked policy inputs, including noncanonical IPv4 and IPv6 wildcard CIDR aliases and missing or weakened specs. |
 | [`run_h1.py`](./h1-pilot/run_h1.py) | Existing 20-sample gate; its `evaluate` function is reused by the render demonstration. |
-| [`test_render_h1_samples.py`](./h1-pilot/test_render_h1_samples.py) | Verifies that all four generated configurations exactly match their sample CLI fixtures and that both vendor renderers reject noncanonical IPv4 CIDRs. |
-| [`render_h1_samples.py`](./h1-pilot/render_h1_samples.py) | Selects four distinct samples, rejects noncanonical IPv4 CIDR notation rather than normalizing it, renders each with its vendor template, compares output with the matching CLI fixture, then calls the existing policy evaluator with the sample JSON. |
+| [`test_render_h1_samples.py`](./h1-pilot/test_render_h1_samples.py) | Verifies that all four generated configurations exactly match their sample CLI fixtures, that both vendor renderers reject noncanonical prefixes, IPv4, and addresses outside 2001:db8::/32, and that unrenderable rule shapes are refused. |
+| [`render_h1_samples.py`](./h1-pilot/render_h1_samples.py) | Selects four distinct samples, rejects noncanonical prefixes and any address outside the IPv6 documentation range rather than normalizing it, refuses input the templates cannot render faithfully (a non-deny default, explicit deny rules, protocols other than tcp/udp, or anything but one port number), renders each with its vendor template, compares output with the matching CLI fixture, then calls the existing policy evaluator with the sample JSON. |
 | [`h2_nlacp_cases.json`](./h2-pilot/h2_nlacp_cases.json) | H2 test corpus: 20 curated phrasings of one policy intent plus its expected spec; not one NLACP per device. |
 | [`nlacp_synthesizer.py`](./h2-pilot/nlacp_synthesizer.py) | Deterministic bounded parser plus spec shape check, exact-match check, and detection of specs weaker than the reviewed one; rejects unsupported or ambiguous statements instead of guessing. |
 | [`run_h2.py`](./h2-pilot/run_h2.py) | Checks H1 labels, checks each generated spec, evaluates the shared policy with it on all 20 normalized device examples, and reports H2 rates and timing. |
@@ -622,45 +626,49 @@ template and that sample's JSON plus render context.
 **Arista EOS — EOS-01, Rego ALLOW**
 
 ```text
-hostname eos-01
-ip access-list CDE-IN
-   10 permit tcp 198.51.100.0/24 host 10.20.0.10 eq 443
-   20 deny ip any any
+! DUMMY DATA - IP addresses are from the IPv6 documentation range 2001:db8::/32 (RFC 3849)
+hostname dummy-eos-01
+ipv6 access-list DUMMY-CDE-IN
+   10 permit tcp 2001:db8:dead:beef::/64 host 2001:db8:cafe::10 eq 443
+   20 deny ipv6 any any
 interface Ethernet1
-   ip access-group CDE-IN in
+   ipv6 access-group DUMMY-CDE-IN in
 ```
 
 **Arista EOS — EOS-06, Rego BLOCK**
 
 ```text
-hostname eos-06
-ip access-list CDE-IN
-   10 permit tcp any host 10.20.0.60 eq 443
-   20 deny ip any any
+! DUMMY DATA - IP addresses are from the IPv6 documentation range 2001:db8::/32 (RFC 3849)
+hostname dummy-eos-06
+ipv6 access-list DUMMY-CDE-IN
+   10 permit tcp any host 2001:db8:cafe::60 eq 443
+   20 deny ipv6 any any
 interface Ethernet6
-   ip access-group CDE-IN in
+   ipv6 access-group DUMMY-CDE-IN in
 ```
 
 **Cisco IOS-XE — IOSXE-01, Rego ALLOW**
 
 ```text
-hostname iosxe-01
-ip access-list extended CDE-IN
- 10 permit tcp 198.51.100.0 0.0.0.255 host 10.20.0.110 eq 443
- 20 deny ip any any
+! DUMMY DATA - IP addresses are from the IPv6 documentation range 2001:db8::/32 (RFC 3849)
+hostname dummy-iosxe-01
+ipv6 access-list DUMMY-CDE-IN
+ permit tcp 2001:db8:dead:beef::/64 host 2001:db8:cafe::110 eq 443 sequence 10
+ deny ipv6 any any sequence 20
 interface GigabitEthernet0/0
- ip access-group CDE-IN in
+ ipv6 traffic-filter DUMMY-CDE-IN in
 ```
 
 **Cisco IOS-XE — IOSXE-06, Rego BLOCK**
 
 ```text
-hostname iosxe-06
-ip access-list extended CDE-IN
- 10 permit tcp any host 10.20.0.160 eq 443
- 20 deny ip any any
+! DUMMY DATA - IP addresses are from the IPv6 documentation range 2001:db8::/32 (RFC 3849)
+hostname dummy-iosxe-06
+ipv6 access-list DUMMY-CDE-IN
+ permit tcp any host 2001:db8:cafe::160 eq 443 sequence 10
+ deny ipv6 any any sequence 20
 interface GigabitEthernet0/5
- ip access-group CDE-IN in
+ ipv6 traffic-filter DUMMY-CDE-IN in
 ```
 
 In all four cases, the template renders first. The policy decision is based on
@@ -671,27 +679,27 @@ pre-deployment decision. Neither step deploys configuration.
 A separate, temporary exception could be represented as:
 
 ```yaml
-intent_id: EXC-1042
+intent_id: DUMMY-EXC-1042
 kind: exception
 scope:
-  device_ids: [cde-edge-01]
+  device_ids: [dummy-cde-edge-01]
 flow:
-  source: 198.51.100.77/32
-  destination: 10.20.0.10/32
+  source: 2001:db8:dead:beef::77/128
+  destination: 2001:db8:cafe::10/128
   protocol: tcp
   destination_port: "22"
-reason: Time-bounded maintenance access
-approval_ref: CHG-1042
+reason: "Dummy reason: time-bounded maintenance access"
+approval_ref: DUMMY-CHG-1042
 valid_from: "2026-12-01T01:00:00Z"
 expires_at: "2026-12-01T02:00:00Z"
 ```
 
-The intent resolver would merge `EXC-1042` only while it is active and only
-for `cde-edge-01`. An expired exception should produce a failed policy result,
-for example `allow: false` with an `EXC-1042 expired` violation. In the ideal
-workflow, CI—not Rego itself—turns that result into a blocked check and a
-reapproval or revert task. The current H1 CI workflow does not implement
-exception evaluation.
+The intent resolver would merge `DUMMY-EXC-1042` only while it is active and
+only for `dummy-cde-edge-01`. An expired exception should produce a failed
+policy result, for example `allow: false` with a `DUMMY-EXC-1042 expired`
+violation. In the ideal workflow, CI—not Rego itself—turns that result into a
+blocked check and a reapproval or revert task. The current H1 CI workflow does
+not implement exception evaluation.
 
 ### Requirement-to-Rego stages, triggers, sample inputs/outputs, and tools
 
@@ -750,9 +758,9 @@ The proposed values travel through the stages as follows:
 | Point in the pipeline | Example value |
 |---|---|
 | Change trigger | `pull_request.synchronize`, PR `#184` |
-| Policy input | `default_action: deny`; approved `FLOW-01`; candidate permit fields; optional `EXC-1042` scope and expiry |
+| Policy input | `default_action: deny`; approved `DUMMY-FLOW-01`; candidate permit fields; optional `DUMMY-EXC-1042` scope and expiry |
 | Routine policy output | `{"allow": true, "violations": []}` |
-| Expired-exception policy output | `{"allow": false, "violations": ["EXC-1042 expired"]}` |
+| Expired-exception policy output | `{"allow": false, "violations": ["DUMMY-EXC-1042 expired"]}` |
 | CI action | Routine and low risk may proceed automatically; exception/high risk requires human approval; a policy failure blocks |
 | Deployment/verification output | Device acknowledgement plus pass/drift result tied to the change reference |
 

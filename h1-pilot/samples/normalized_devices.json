@@ -1,29 +1,30 @@
 {
+  "_dummy_data": "DUMMY DATA - every IP address is from the IPv6 documentation range 2001:db8::/32 (RFC 3849); names, IDs, purposes, and versions are invented.",
   "samples": [
     {
       "sample_id": "EOS-01",
       "source_config": "cli/eos-01.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-01",
-            "source": "198.51.100.0/24",
-            "destination": "10.20.0.10/32",
+            "id": "DUMMY-FLOW-01",
+            "source": "2001:db8:dead:beef::/64",
+            "destination": "2001:db8:cafe::10/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Approved application HTTPS access"
+            "business_purpose": "Dummy purpose: approved application HTTPS access"
           }],
           "rules": [{
-            "name": "cde-https",
-            "source": "198.51.100.0/24",
-            "destination": "10.20.0.10/32",
+            "name": "dummy-cde-https",
+            "source": "2001:db8:dead:beef::/64",
+            "destination": "2001:db8:cafe::10/128",
             "protocol": "tcp",
             "destination_port": "443",
             "action": "permit",
-            "approval_id": "FLOW-01"
+            "approval_id": "DUMMY-FLOW-01"
           }]
         }
       }
@@ -33,25 +34,25 @@
       "source_config": "cli/eos-02.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-02",
-            "source": "198.51.101.0/24",
-            "destination": "10.20.0.20/32",
+            "id": "DUMMY-FLOW-02",
+            "source": "2001:db8:bad:c0de::/64",
+            "destination": "2001:db8:cafe::20/128",
             "protocol": "tcp",
             "destination_port": "5432",
-            "business_purpose": "Approved application database access"
+            "business_purpose": "Dummy purpose: approved application database access"
           }],
           "rules": [{
-            "name": "cde-db",
-            "source": "198.51.101.0/24",
-            "destination": "10.20.0.20/32",
+            "name": "dummy-cde-db",
+            "source": "2001:db8:bad:c0de::/64",
+            "destination": "2001:db8:cafe::20/128",
             "protocol": "tcp",
             "destination_port": "5432",
             "action": "permit",
-            "approval_id": "FLOW-02"
+            "approval_id": "DUMMY-FLOW-02"
           }]
         }
       }
@@ -61,25 +62,25 @@
       "source_config": "cli/eos-03.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-03",
-            "source": "203.0.113.0/24",
-            "destination": "10.20.0.30/32",
+            "id": "DUMMY-FLOW-03",
+            "source": "2001:db8:feed:face::/64",
+            "destination": "2001:db8:cafe::30/128",
             "protocol": "tcp",
             "destination_port": "22",
-            "business_purpose": "Approved administrative access"
+            "business_purpose": "Dummy purpose: approved administrative access"
           }],
           "rules": [{
-            "name": "cde-admin",
-            "source": "203.0.113.0/24",
-            "destination": "10.20.0.30/32",
+            "name": "dummy-cde-admin",
+            "source": "2001:db8:feed:face::/64",
+            "destination": "2001:db8:cafe::30/128",
             "protocol": "tcp",
             "destination_port": "22",
             "action": "permit",
-            "approval_id": "FLOW-03"
+            "approval_id": "DUMMY-FLOW-03"
           }]
         }
       }
@@ -89,25 +90,25 @@
       "source_config": "cli/eos-04.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-04",
-            "source": "203.0.113.64/26",
-            "destination": "10.20.0.40/32",
+            "id": "DUMMY-FLOW-04",
+            "source": "2001:db8:f00d:f00d::/64",
+            "destination": "2001:db8:cafe::40/128",
             "protocol": "udp",
             "destination_port": "161",
-            "business_purpose": "Approved network monitoring"
+            "business_purpose": "Dummy purpose: approved network monitoring"
           }],
           "rules": [{
-            "name": "cde-monitoring",
-            "source": "203.0.113.64/26",
-            "destination": "10.20.0.40/32",
+            "name": "dummy-cde-monitoring",
+            "source": "2001:db8:f00d:f00d::/64",
+            "destination": "2001:db8:cafe::40/128",
             "protocol": "udp",
             "destination_port": "161",
             "action": "permit",
-            "approval_id": "FLOW-04"
+            "approval_id": "DUMMY-FLOW-04"
           }]
         }
       }
@@ -117,25 +118,25 @@
       "source_config": "cli/eos-05.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-05",
-            "source": "198.51.102.0/24",
-            "destination": "10.20.0.50/32",
+            "id": "DUMMY-FLOW-05",
+            "source": "2001:db8:c0ff:ee::/64",
+            "destination": "2001:db8:cafe::50/128",
             "protocol": "tcp",
             "destination_port": "8443",
-            "business_purpose": "Approved application service access"
+            "business_purpose": "Dummy purpose: approved application service access"
           }],
           "rules": [{
-            "name": "cde-service",
-            "source": "198.51.102.0/24",
-            "destination": "10.20.0.50/32",
+            "name": "dummy-cde-service",
+            "source": "2001:db8:c0ff:ee::/64",
+            "destination": "2001:db8:cafe::50/128",
             "protocol": "tcp",
             "destination_port": "8443",
             "action": "permit",
-            "approval_id": "FLOW-05"
+            "approval_id": "DUMMY-FLOW-05"
           }]
         }
       }
@@ -145,25 +146,25 @@
       "source_config": "cli/eos-06.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-06",
+            "id": "DUMMY-FLOW-06",
             "source": "any",
-            "destination": "10.20.0.60/32",
+            "destination": "2001:db8:cafe::60/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Unrestricted source access"
+            "business_purpose": "Dummy purpose: unrestricted source access"
           }],
           "rules": [{
-            "name": "wildcard-source",
+            "name": "dummy-wildcard-source",
             "source": "any",
-            "destination": "10.20.0.60/32",
+            "destination": "2001:db8:cafe::60/128",
             "protocol": "tcp",
             "destination_port": "443",
             "action": "permit",
-            "approval_id": "FLOW-06"
+            "approval_id": "DUMMY-FLOW-06"
           }]
         }
       }
@@ -173,15 +174,15 @@
       "source_config": "cli/eos-07.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "permit",
           "approved_flows": [],
           "rules": [{
-            "name": "permit-all",
+            "name": "dummy-permit-all",
             "source": "any",
             "destination": "any",
-            "protocol": "ip",
+            "protocol": "ipv6",
             "destination_port": "any",
             "action": "permit"
           }]
@@ -193,21 +194,21 @@
       "source_config": "cli/eos-08.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-08",
-            "source": "198.51.103.0/24",
-            "destination": "10.20.0.80/32",
+            "id": "DUMMY-FLOW-08",
+            "source": "2001:db8:d00d:d00d::/64",
+            "destination": "2001:db8:cafe::80/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Approved application HTTPS access"
+            "business_purpose": "Dummy purpose: approved application HTTPS access"
           }],
           "rules": [{
-            "name": "missing-approval-reference",
-            "source": "198.51.103.0/24",
-            "destination": "10.20.0.80/32",
+            "name": "dummy-missing-approval-reference",
+            "source": "2001:db8:d00d:d00d::/64",
+            "destination": "2001:db8:cafe::80/128",
             "protocol": "tcp",
             "destination_port": "443",
             "action": "permit"
@@ -220,25 +221,25 @@
       "source_config": "cli/eos-09.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-09",
-            "source": "198.51.104.0/24",
-            "destination": "10.20.0.90/32",
+            "id": "DUMMY-FLOW-09",
+            "source": "2001:db8:ace:ace::/64",
+            "destination": "2001:db8:cafe::90/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Approved application HTTPS access"
+            "business_purpose": "Dummy purpose: approved application HTTPS access"
           }],
           "rules": [{
-            "name": "unapproved-port",
-            "source": "198.51.104.0/24",
-            "destination": "10.20.0.90/32",
+            "name": "dummy-unapproved-port",
+            "source": "2001:db8:ace:ace::/64",
+            "destination": "2001:db8:cafe::90/128",
             "protocol": "tcp",
             "destination_port": "22",
             "action": "permit",
-            "approval_id": "FLOW-09"
+            "approval_id": "DUMMY-FLOW-09"
           }]
         }
       }
@@ -248,7 +249,7 @@
       "source_config": "cli/eos-10.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+        "device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "approved_flows": [],
           "rules": []
@@ -260,25 +261,25 @@
       "source_config": "cli/iosxe-01.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-11",
-            "source": "198.51.100.0/24",
-            "destination": "10.20.0.110/32",
+            "id": "DUMMY-FLOW-11",
+            "source": "2001:db8:dead:beef::/64",
+            "destination": "2001:db8:cafe::110/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Approved application HTTPS access"
+            "business_purpose": "Dummy purpose: approved application HTTPS access"
           }],
           "rules": [{
-            "name": "cde-https",
-            "source": "198.51.100.0/24",
-            "destination": "10.20.0.110/32",
+            "name": "dummy-cde-https",
+            "source": "2001:db8:dead:beef::/64",
+            "destination": "2001:db8:cafe::110/128",
             "protocol": "tcp",
             "destination_port": "443",
             "action": "permit",
-            "approval_id": "FLOW-11"
+            "approval_id": "DUMMY-FLOW-11"
           }]
         }
       }
@@ -288,25 +289,25 @@
       "source_config": "cli/iosxe-02.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-12",
-            "source": "198.51.101.0/24",
-            "destination": "10.20.0.120/32",
+            "id": "DUMMY-FLOW-12",
+            "source": "2001:db8:bad:c0de::/64",
+            "destination": "2001:db8:cafe::120/128",
             "protocol": "tcp",
             "destination_port": "5432",
-            "business_purpose": "Approved application database access"
+            "business_purpose": "Dummy purpose: approved application database access"
           }],
           "rules": [{
-            "name": "cde-db",
-            "source": "198.51.101.0/24",
-            "destination": "10.20.0.120/32",
+            "name": "dummy-cde-db",
+            "source": "2001:db8:bad:c0de::/64",
+            "destination": "2001:db8:cafe::120/128",
             "protocol": "tcp",
             "destination_port": "5432",
             "action": "permit",
-            "approval_id": "FLOW-12"
+            "approval_id": "DUMMY-FLOW-12"
           }]
         }
       }
@@ -316,25 +317,25 @@
       "source_config": "cli/iosxe-03.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-13",
-            "source": "203.0.113.0/24",
-            "destination": "10.20.0.130/32",
+            "id": "DUMMY-FLOW-13",
+            "source": "2001:db8:feed:face::/64",
+            "destination": "2001:db8:cafe::130/128",
             "protocol": "tcp",
             "destination_port": "22",
-            "business_purpose": "Approved administrative access"
+            "business_purpose": "Dummy purpose: approved administrative access"
           }],
           "rules": [{
-            "name": "cde-admin",
-            "source": "203.0.113.0/24",
-            "destination": "10.20.0.130/32",
+            "name": "dummy-cde-admin",
+            "source": "2001:db8:feed:face::/64",
+            "destination": "2001:db8:cafe::130/128",
             "protocol": "tcp",
             "destination_port": "22",
             "action": "permit",
-            "approval_id": "FLOW-13"
+            "approval_id": "DUMMY-FLOW-13"
           }]
         }
       }
@@ -344,25 +345,25 @@
       "source_config": "cli/iosxe-04.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-14",
-            "source": "203.0.113.64/26",
-            "destination": "10.20.0.140/32",
+            "id": "DUMMY-FLOW-14",
+            "source": "2001:db8:f00d:f00d::/64",
+            "destination": "2001:db8:cafe::140/128",
             "protocol": "udp",
             "destination_port": "161",
-            "business_purpose": "Approved network monitoring"
+            "business_purpose": "Dummy purpose: approved network monitoring"
           }],
           "rules": [{
-            "name": "cde-monitoring",
-            "source": "203.0.113.64/26",
-            "destination": "10.20.0.140/32",
+            "name": "dummy-cde-monitoring",
+            "source": "2001:db8:f00d:f00d::/64",
+            "destination": "2001:db8:cafe::140/128",
             "protocol": "udp",
             "destination_port": "161",
             "action": "permit",
-            "approval_id": "FLOW-14"
+            "approval_id": "DUMMY-FLOW-14"
           }]
         }
       }
@@ -372,25 +373,25 @@
       "source_config": "cli/iosxe-05.cfg",
       "expected_allow": true,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-15",
-            "source": "198.51.102.0/24",
-            "destination": "10.20.0.150/32",
+            "id": "DUMMY-FLOW-15",
+            "source": "2001:db8:c0ff:ee::/64",
+            "destination": "2001:db8:cafe::150/128",
             "protocol": "tcp",
             "destination_port": "8443",
-            "business_purpose": "Approved application service access"
+            "business_purpose": "Dummy purpose: approved application service access"
           }],
           "rules": [{
-            "name": "cde-service",
-            "source": "198.51.102.0/24",
-            "destination": "10.20.0.150/32",
+            "name": "dummy-cde-service",
+            "source": "2001:db8:c0ff:ee::/64",
+            "destination": "2001:db8:cafe::150/128",
             "protocol": "tcp",
             "destination_port": "8443",
             "action": "permit",
-            "approval_id": "FLOW-15"
+            "approval_id": "DUMMY-FLOW-15"
           }]
         }
       }
@@ -400,25 +401,25 @@
       "source_config": "cli/iosxe-06.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-16",
+            "id": "DUMMY-FLOW-16",
             "source": "any",
-            "destination": "10.20.0.160/32",
+            "destination": "2001:db8:cafe::160/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Unrestricted source access"
+            "business_purpose": "Dummy purpose: unrestricted source access"
           }],
           "rules": [{
-            "name": "wildcard-source",
+            "name": "dummy-wildcard-source",
             "source": "any",
-            "destination": "10.20.0.160/32",
+            "destination": "2001:db8:cafe::160/128",
             "protocol": "tcp",
             "destination_port": "443",
             "action": "permit",
-            "approval_id": "FLOW-16"
+            "approval_id": "DUMMY-FLOW-16"
           }]
         }
       }
@@ -428,15 +429,15 @@
       "source_config": "cli/iosxe-07.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "permit",
           "approved_flows": [],
           "rules": [{
-            "name": "permit-all",
+            "name": "dummy-permit-all",
             "source": "any",
             "destination": "any",
-            "protocol": "ip",
+            "protocol": "ipv6",
             "destination_port": "any",
             "action": "permit"
           }]
@@ -448,21 +449,21 @@
       "source_config": "cli/iosxe-08.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-18",
-            "source": "198.51.103.0/24",
-            "destination": "10.20.0.180/32",
+            "id": "DUMMY-FLOW-18",
+            "source": "2001:db8:d00d:d00d::/64",
+            "destination": "2001:db8:cafe::180/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Approved application HTTPS access"
+            "business_purpose": "Dummy purpose: approved application HTTPS access"
           }],
           "rules": [{
-            "name": "missing-approval-reference",
-            "source": "198.51.103.0/24",
-            "destination": "10.20.0.180/32",
+            "name": "dummy-missing-approval-reference",
+            "source": "2001:db8:d00d:d00d::/64",
+            "destination": "2001:db8:cafe::180/128",
             "protocol": "tcp",
             "destination_port": "443",
             "action": "permit"
@@ -475,25 +476,25 @@
       "source_config": "cli/iosxe-09.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "default_action": "deny",
           "approved_flows": [{
-            "id": "FLOW-19",
-            "source": "198.51.104.0/24",
-            "destination": "10.20.0.190/32",
+            "id": "DUMMY-FLOW-19",
+            "source": "2001:db8:ace:ace::/64",
+            "destination": "2001:db8:cafe::190/128",
             "protocol": "tcp",
             "destination_port": "443",
-            "business_purpose": "Approved application HTTPS access"
+            "business_purpose": "Dummy purpose: approved application HTTPS access"
           }],
           "rules": [{
-            "name": "unapproved-port",
-            "source": "198.51.104.0/24",
-            "destination": "10.20.0.190/32",
+            "name": "dummy-unapproved-port",
+            "source": "2001:db8:ace:ace::/64",
+            "destination": "2001:db8:cafe::190/128",
             "protocol": "tcp",
             "destination_port": "22",
             "action": "permit",
-            "approval_id": "FLOW-19"
+            "approval_id": "DUMMY-FLOW-19"
           }]
         }
       }
@@ -503,7 +504,7 @@
       "source_config": "cli/iosxe-10.cfg",
       "expected_allow": false,
       "input": {
-        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+        "device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
         "cde_ingress": {
           "approved_flows": [],
           "rules": []

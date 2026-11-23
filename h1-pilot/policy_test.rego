@@ -1,28 +1,30 @@
+# DUMMY DATA - every IP address is from the IPv6 documentation range 2001:db8::/32;
+# names, IDs, purposes, and versions are invented.
 package h1_test
 
 import rego.v1
 
 test_approved_scoped_cde_ingress_is_allowed if {
 	data.h1.allow with input as {
-		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
 		"cde_ingress": {
 			"default_action": "deny",
 			"approved_flows": [{
-				"id": "CDE-HTTPS",
-				"source": "198.51.100.0/24",
-				"destination": "10.20.0.10/32",
+				"id": "DUMMY-CDE-HTTPS",
+				"source": "2001:db8:dead:beef::/64",
+				"destination": "2001:db8:cafe::10/128",
 				"protocol": "tcp",
 				"destination_port": "443",
-				"business_purpose": "Approved application HTTPS access",
+				"business_purpose": "Dummy purpose: approved application HTTPS access",
 			}],
 			"rules": [{
-				"name": "scoped-https",
-				"source": "198.51.100.0/24",
-				"destination": "10.20.0.10/32",
+				"name": "dummy-scoped-https",
+				"source": "2001:db8:dead:beef::/64",
+				"destination": "2001:db8:cafe::10/128",
 				"protocol": "tcp",
 				"destination_port": "443",
 				"action": "permit",
-				"approval_id": "CDE-HTTPS",
+				"approval_id": "DUMMY-CDE-HTTPS",
 			}],
 		},
 	}
@@ -30,25 +32,25 @@ test_approved_scoped_cde_ingress_is_allowed if {
 
 test_unapproved_cde_ingress_is_denied if {
 	not data.h1.allow with input as {
-		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
 		"cde_ingress": {
 			"default_action": "deny",
 			"approved_flows": [{
-				"id": "CDE-HTTPS",
-				"source": "198.51.100.0/24",
-				"destination": "10.20.0.10/32",
+				"id": "DUMMY-CDE-HTTPS",
+				"source": "2001:db8:dead:beef::/64",
+				"destination": "2001:db8:cafe::10/128",
 				"protocol": "tcp",
 				"destination_port": "443",
-				"business_purpose": "Approved application HTTPS access",
+				"business_purpose": "Dummy purpose: approved application HTTPS access",
 			}],
 			"rules": [{
-				"name": "wide-open",
+				"name": "dummy-wide-open",
 				"source": "any",
-				"destination": "10.20.0.10/32",
+				"destination": "2001:db8:cafe::10/128",
 				"protocol": "tcp",
 				"destination_port": "443",
 				"action": "permit",
-				"approval_id": "CDE-HTTPS",
+				"approval_id": "DUMMY-CDE-HTTPS",
 			}],
 		},
 	}
@@ -56,7 +58,7 @@ test_unapproved_cde_ingress_is_denied if {
 
 test_permit_without_deny_default_is_denied if {
 	not data.h1.allow with input as {
-		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
 		"cde_ingress": {
 			"default_action": "permit",
 			"approved_flows": [],
@@ -67,22 +69,22 @@ test_permit_without_deny_default_is_denied if {
 
 test_incomplete_input_is_denied if {
 	not data.h1.allow with input as {
-		"device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9"},
+		"device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
 	}
 }
 
 test_noncanonical_ipv4_wildcard_cidr_is_denied if {
 	not data.h1.valid_input with input as {
-		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
 		"cde_ingress": {
 			"default_action": "deny",
 			"approved_flows": [{
-				"id": "CDE-ANY",
+				"id": "DUMMY-CDE-ANY",
 				"source": "0.0.0.0/00",
-				"destination": "10.20.0.10/32",
+				"destination": "2001:db8:cafe::10/128",
 				"protocol": "tcp",
 				"destination_port": "443",
-				"business_purpose": "Approved application HTTPS access",
+				"business_purpose": "Dummy purpose: approved application HTTPS access",
 			}],
 			"rules": [],
 		},
@@ -91,16 +93,16 @@ test_noncanonical_ipv4_wildcard_cidr_is_denied if {
 
 test_noncanonical_ipv6_wildcard_cidr_is_denied if {
 	not data.h1.valid_input with input as {
-		"device": {"vendor": "Arista", "os": "EOS", "version": "4.33.5M"},
+		"device": {"vendor": "Arista", "os": "EOS", "version": "0.0.0-dummy"},
 		"cde_ingress": {
 			"default_action": "deny",
 			"approved_flows": [{
-				"id": "CDE-ANY",
-				"source": "198.51.100.0/24",
+				"id": "DUMMY-CDE-ANY",
+				"source": "2001:db8:dead:beef::/64",
 				"destination": "::/00",
 				"protocol": "tcp",
 				"destination_port": "443",
-				"business_purpose": "Approved application HTTPS access",
+				"business_purpose": "Dummy purpose: approved application HTTPS access",
 			}],
 			"rules": [],
 		},
@@ -108,25 +110,25 @@ test_noncanonical_ipv6_wildcard_cidr_is_denied if {
 }
 
 compliant_input := {
-	"device": {"vendor": "Cisco", "os": "IOS-XE", "version": "17.9.4a"},
+	"device": {"vendor": "Cisco", "os": "IOS-XE", "version": "0.0.0-dummy"},
 	"cde_ingress": {
 		"default_action": "deny",
 		"approved_flows": [{
-			"id": "CDE-HTTPS",
-			"source": "198.51.100.0/24",
-			"destination": "10.20.0.10/32",
+			"id": "DUMMY-CDE-HTTPS",
+			"source": "2001:db8:dead:beef::/64",
+			"destination": "2001:db8:cafe::10/128",
 			"protocol": "tcp",
 			"destination_port": "443",
-			"business_purpose": "Approved application HTTPS access",
+			"business_purpose": "Dummy purpose: approved application HTTPS access",
 		}],
 		"rules": [{
-			"name": "scoped-https",
-			"source": "198.51.100.0/24",
-			"destination": "10.20.0.10/32",
+			"name": "dummy-scoped-https",
+			"source": "2001:db8:dead:beef::/64",
+			"destination": "2001:db8:cafe::10/128",
 			"protocol": "tcp",
 			"destination_port": "443",
 			"action": "permit",
-			"approval_id": "CDE-HTTPS",
+			"approval_id": "DUMMY-CDE-HTTPS",
 		}],
 	},
 }
