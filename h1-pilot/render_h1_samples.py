@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Mapping
@@ -125,8 +126,29 @@ def load_selected_samples() -> dict[str, dict[str, Any]]:
     return selected
 
 
+# Render values go straight into device CLI; a newline or space could add or
+# change config lines, so each value must match a narrow pattern.
+RENDER_VALUE_PATTERNS = {
+    "hostname": re.compile(r"[a-z0-9][a-z0-9-]{0,62}"),
+    "acl_name": re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}"),
+    "interface": re.compile(r"(Ethernet|GigabitEthernet)[0-9]+(/[0-9]+){0,2}"),
+}
+
+
+def check_render_context(context: Mapping[str, str]) -> None:
+    if set(context) != set(RENDER_VALUE_PATTERNS):
+        raise ValueError(f"Render context must have exactly {sorted(RENDER_VALUE_PATTERNS)}")
+    for field, pattern in RENDER_VALUE_PATTERNS.items():
+        value = context[field]
+        if not isinstance(value, str) or not pattern.fullmatch(value):
+            raise ValueError(f"Unsafe render context {field}: {value!r}")
+
+
 def load_render_context() -> dict[str, dict[str, str]]:
-    return json.loads((ROOT / "render_context.json").read_text())
+    contexts = json.loads((ROOT / "render_context.json").read_text())
+    for context in contexts.values():
+        check_render_context(context)
+    return contexts
 
 
 def render_candidate(
@@ -144,6 +166,7 @@ def render_candidate(
             f"Unsupported sample platform: {device['vendor']} {device['os']}"
         )
 
+    check_render_context(render_context)
     check_renderable(sample["input"]["cde_ingress"])
     return environment.get_template(template_name).render(
         sample=sample, render_context=render_context

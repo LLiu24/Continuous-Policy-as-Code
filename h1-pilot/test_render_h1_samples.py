@@ -7,6 +7,7 @@ import unittest
 from render_h1_samples import (
     ROOT,
     SAMPLE_IDS,
+    check_render_context,
     check_renderable,
     create_environment,
     eos_address,
@@ -109,6 +110,17 @@ class RenderH1SamplesTests(unittest.TestCase):
         for sample in corpus["samples"]:
             if sample["sample_id"] in refused:
                 self.assertFalse(sample["expected_allow"])
+
+    def test_render_context_rejects_cli_injection(self) -> None:
+        good = {"hostname": "dummy-eos-01", "acl_name": "DUMMY-CDE-IN", "interface": "Ethernet1"}
+        check_render_context(good)
+        for field, bad in (("hostname", "dummy\nusername x"), ("acl_name", "A B"),
+                           ("interface", "Ethernet1\n shutdown"), ("hostname", "")):
+            with self.subTest(field=field, value=bad):
+                with self.assertRaises(ValueError):
+                    check_render_context({**good, field: bad})
+        with self.assertRaises(ValueError):
+            render_candidate(self.samples["EOS-01"], {**good, "hostname": "x\ny"}, self.environment)
 
     def test_sample_data_uses_only_dummy_addresses(self) -> None:
         documentation = ipaddress.ip_network("2001:db8::/32")  # RFC 3849

@@ -150,6 +150,23 @@ the research hypothesis's performance across AI-generated changes, vendor
 implementations, or production networks. Do not claim PCI DSS compliance from
 these results.
 
+## H2: Run arm 1 (language model → Rego)
+
+Arm 1 calls the Anthropic API and needs Python 3.10 or later and credentials.
+It sends only dummy data.
+
+```sh
+/opt/homebrew/bin/python3.13 -m venv .venv
+.venv/bin/pip install --require-hashes -r h2-pilot/requirements-arm1.txt
+ant auth login                                       # or export ANTHROPIC_API_KEY
+.venv/bin/python h2-pilot/arm1_llm_rego.py --layers A --limit 1   # smoke test
+.venv/bin/python h2-pilot/arm1_llm_rego.py --repeats 3
+```
+
+Each run is recorded under `h2-pilot/runs/arm1/<run-id>/` and can be re-scored
+offline with `--replay`. Regal linting is not part of the loop yet. See
+[`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md) for what the metrics mean.
+
 ## H2: Run the baseline (arm 3) on the datasets
 
 ```sh

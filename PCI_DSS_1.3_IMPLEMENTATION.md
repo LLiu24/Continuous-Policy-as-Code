@@ -51,9 +51,9 @@ natural-language requirement into Rego that compiles, blocks and allows the
 right scenarios, and never accepts a weaker policy. The testable hypothesis and
 its four arms (language model to Rego, language model to spec, phrase-parser
 baseline, and a timed human author) are in
-[`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md). **Only the harness and the
-phrase-parser baseline (arm 3) exist so far; the results below are not evidence
-for H2.**
+[`VALIDATION_PLAN.md`](./VALIDATION_PLAN.md). The harness, the phrase-parser
+baseline (arm 3), and the arm 1 pipeline code exist; arm 1 has not been run
+yet. **The results below are from arm 3 and are not evidence for H2.**
 
 NLACP belongs at the **policy-intent level**. A reviewed natural-language
 statement describes the control and its approved interpretation. In arm 3, a
@@ -634,6 +634,9 @@ and [`cisco_iosxe_acl.j2`](./h1-pilot/templates/cisco_iosxe_acl.j2).
 | [`render_h1_samples.py`](./h1-pilot/render_h1_samples.py) | Selects four distinct samples, rejects noncanonical prefixes and any address outside the IPv6 documentation range rather than normalizing it, refuses input the templates cannot render faithfully (a non-deny default, explicit deny rules, protocols other than tcp/udp, or anything but one port number), renders each with its vendor template, compares output with the matching CLI fixture, then calls the existing policy evaluator with the sample JSON. |
 | [`datasets/`](./h2-pilot/datasets/README.md) | Frozen dummy-data datasets with a datasheet and SHA-256 hashes: layer A (20 curated phrasings of one intent), layer B (23 statements to refuse), layer D (270 labeled mutation inputs). |
 | [`build_layer_d.py`](./h2-pilot/build_layer_d.py) | Generates layer D from the compliant H1 samples; labels come from its mutation table, not from the policy. |
+| [`arm1_llm_rego.py`](./h2-pilot/arm1_llm_rego.py) | H2 arm 1: a language model writes Rego and its own tests; a closed loop compiles, tests, and repairs; final policies are scored on the H1 samples and layer D. Implemented, not yet run. |
+| [`test_arm1.py`](./h2-pilot/test_arm1.py) | Tests the arm 1 loop, sandboxing, scoring, and replay with a fake model (no API calls). |
+| [`requirements-arm1.txt`](./h2-pilot/requirements-arm1.txt) | Hash-pinned Anthropic SDK and dependencies for live arm 1 runs (Python >= 3.10). |
 | [`test_datasets.py`](./h2-pilot/test_datasets.py) | Checks dataset hashes, that layer D matches a fresh build, label consistency, and dummy-only addresses. |
 | [`nlacp_synthesizer.py`](./h2-pilot/nlacp_synthesizer.py) | Deterministic bounded parser plus spec shape check, exact-match check, and detection of specs weaker than the reviewed one; rejects unsupported or ambiguous statements instead of guessing. |
 | [`run_h2.py`](./h2-pilot/run_h2.py) | Checks H1 labels, checks each generated spec, evaluates the shared policy with it on all 20 normalized device examples, and reports H2 rates and timing. |
