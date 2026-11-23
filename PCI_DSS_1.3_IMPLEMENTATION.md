@@ -3,9 +3,10 @@
 This guide compares PCI DSS v4.0.1 Requirement 1.3.1 with the code currently
 in this repository. The pilot focuses on inbound traffic to the cardholder
 data environment (CDE). It covers the H1 policy check and the H2 test harness
-with its no-model baseline. The H2 pipeline itself (a language model that
-translates a requirement into Rego) is planned, not yet built. These are
-synthetic demonstrations, not a PCI DSS assessment.
+with its no-model baseline. The H2 pipeline itself (arm 1, a language model
+that translates a requirement into Rego) is built and tested with a fake model
+but has not been run against a real model yet. These are synthetic
+demonstrations, not a PCI DSS assessment.
 
 ## Side-by-side overview
 
@@ -25,7 +26,8 @@ for every device.
 
 | Control idea | Representation in the pilot | What the policy does |
 |---|---|---|
-| Identify the device being checked | `input.device` in the normalized JSON | Accepts a non-empty version for Arista EOS or Cisco IOS-XE. |
+| Keep the interpretation reviewable | The reviewed spec in [`policy_spec.json`](./h1-pilot/policy_spec.json), read as `data.spec` | Takes its rule values from the spec: default action, exact-match fields, specific-address fields, business-purpose requirement, and supported platforms. A missing, malformed, or weaker spec blocks every input. |
+| Identify the device being checked | `input.device` in the normalized JSON | Accepts a non-empty version for a platform the spec supports (Arista EOS or Cisco IOS-XE). |
 | Make unmatched inbound traffic fail closed | `input.cde_ingress.default_action` | Requires the value `deny`. |
 | Describe what is allowed | `input.cde_ingress.rules` | For each `permit`, checks that source, destination, protocol, and destination port match an approved flow. |
 | Connect a permit to an approval record | `input.cde_ingress.approved_flows` and each rule's `approval_id` | Requires an exact match on approval ID and the four traffic fields. Each approved flow must also have a non-empty business purpose. |
@@ -37,9 +39,10 @@ OPA and compares the decision with the sample's expected label.
 [`run_h1.py`](./h1-pilot/run_h1.py) runs that gate across all 20 cases.
 
 The added template demonstration renders four selected sample records to
-candidate CLI, then evaluates the **same normalized JSON** with the existing
-Rego policy. It compares each generated CLI string with its corresponding
-synthetic CLI fixture. **There is still no EOS or IOS-XE CLI parser**:
+candidate IPv6 ACL CLI, then evaluates the **same normalized JSON** with the
+existing Rego policy. It compares each generated CLI string with its
+corresponding synthetic CLI fixture; all 16 renderable CLI files match the
+templates exactly. **There is still no EOS or IOS-XE CLI parser**:
 OPA does not inspect the generated CLI, and neither runner deploys to a
 device. The exact text comparison is a template check for those four examples,
 not proof that a real device would enforce the configuration.
@@ -305,11 +308,21 @@ The expected allows (`EOS-01`–`EOS-05` and `IOSXE-01`–`IOSXE-05`) have a
 specific permit matching an approved flow and a `deny` default in the
 normalized input.
 
+A wider set tests the same policy on **270 independently labeled inputs**
+(H2 layer D): each of the 10 compliant samples with one of 27 single changes,
+such as a source widened to `any`, a port mismatch, a missing approval ID, or
+a non-canonical address (200 expected blocks), and harmless changes such as a
+port changed on both the flow and the rule (70 expected allows). The labels
+come from a mutation table written from the reviewed interpretation, not from
+running the policy. The policy matched **270/270** labels. See the
+[datasheet](./h2-pilot/datasets/README.md).
+
 The runner also exercised five fail-closed cases: incomplete JSON, malformed
 JSON, a missing policy file, a missing policy spec, and a weakened spec with a
 permit default. It reported **5/5 blocked**. The missing and weakened specs are
 blocked by the policy itself. The malformed input and missing policy are
-evaluation errors, not normal policy-denial decisions; the runner reports those as errors that block the simulated gate.
+evaluation errors, not normal policy-denial decisions; the runner reports those as errors that block the
+simulated gate.
 
 To reproduce the sample gate from the repository root:
 
@@ -322,8 +335,9 @@ all five fail-closed checks as passing (OPA CLI 1.22.2).
 
 ## What these results do—and do not—show
 
-They show that, for this small, hand-authored input set, the policy and runner
-produced the expected allow/block outcomes. They do **not** show that:
+They show that, for this small, hand-authored input set and the 270 labeled
+mutations of it, the policy and runner produced the expected allow/block
+outcomes. They do **not** show that:
 
 - every PCI DSS 1.3.1 testing procedure has been completed;
 - the approved flows are truly necessary or the approvals are legitimate;
@@ -368,7 +382,10 @@ This is the ideal future-state design. Each box lists a suggested filename
 with an extension; paths marked `proposed` are examples and are not all
 present in this repository. AI may draft the mapping, policy, and tests, but
 it cannot activate them: a compliance reviewer verifies the source and
-approves the tested change. In the network path, approved intent is the normal
+approves the tested change. The draft is validated in a sandbox against
+independently labeled scenarios, failed checks go back to the drafter for a
+bounded number of attempts, and a requirement that is contradictory or
+incomplete is refused rather than drafted. In the network path, approved intent is the normal
 source for config generation. A separate exception intent is a narrowly
 scoped overlay for named devices and a validity window.
 
@@ -384,10 +401,10 @@ flowchart TD
     end
     subgraph P2["Phase II: Policy Authoring & Approval"]
         direction LR
-        AI["Draft Policy Changes<br/>Mapping, Rego, and tests<br/><br/><small>proposed: policies/h1/policy.rego<br/>policies/h1/policy_test.rego</small>"]
-        TESTS["Run Policy Validation<br/>opa check, tests, sample gate<br/><br/><small>implemented: .github/workflows/h1-policy-check.yml</small>"]
+        AI["Draft Policy Changes<br/>Rego, or a spec for a fixed policy; plus tests<br/><br/><small>proposed: policies/h1/policy.rego<br/>policies/h1/policy_spec.json<br/>policies/h1/policy_test.rego</small>"]
+        TESTS["Validate Draft in Sandbox<br/>Compile, independent labeled scenarios,<br/>unsafe-acceptance check<br/><br/><small>proposed: workflows/policy-validation.yml<br/>datasets/labeled-scenarios.json</small>"]
         APPROVE{"Approve Policy Evidence<br/>Compliance reviewer decision<br/><br/><small>proposed: approvals/policy-review.yml</small>"}
-        BUNDLE["Version Policy Bundle<br/>Approved, traceable release<br/><br/><small>proposed: policies/h1/manifest.json</small>"]
+        BUNDLE["Version Policy Bundle<br/>Policy plus reviewed spec, traceable release<br/><br/><small>proposed: policies/h1/manifest.json<br/>policies/h1/policy_spec.json</small>"]
     end
     subgraph P3["Phase III: Intent & Candidate Generation"]
         direction LR
@@ -400,7 +417,7 @@ flowchart TD
     end
     subgraph P4["Phase IV: Security & Compliance"]
         direction LR
-        OPA["Evaluate Policy Candidate<br/>Flows, default deny, exception scope<br/><br/><small>proposed: policies/h1/policy.rego</small>"]
+        OPA["Evaluate Policy Candidate<br/>Flows, default deny, exception scope<br/><br/><small>proposed: policies/h1/policy.rego<br/>policies/h1/policy_spec.json</small>"]
         BLOCK["Block Policy Failure<br/>Report policy findings<br/><br/><small>proposed: artifacts/policy-report.json</small>"]
         EXPIRED["Reject Expired Exception<br/>Require reapproval or revert review<br/><br/><small>proposed: artifacts/exception-finding.json</small>"]
     end
@@ -423,6 +440,8 @@ flowchart TD
     VERIFY_SRC -->|"confirmed"| RECORD
     VERIFY_SRC -. "unconfirmed" .-> PENDING
     RECORD --> AI --> TESTS --> APPROVE
+    TESTS -. "failed checks fed back (bounded attempts)" .-> AI
+    AI -. "requirement refused as invalid" .-> PENDING
     APPROVE -->|"approved"| BUNDLE
     APPROVE -. "revision requested" .-> AI
     APPROVE -. "not approved" .-> PENDING
@@ -450,7 +469,7 @@ flowchart TD
     classDef step fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000;
     classDef decision fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000;
     classDef failure fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000;
-    class SRC,MON,VERIFY_SRC,RECORD,AI,TESTS,BUNDLE,BASE,EX,INV,RESOLVE,TEMPLATE,NORMALIZE,OPA,DEPLOY,VERIFY_NET,TIMER,REMEDIATE step;
+    class SRC,MON,VERIFY_SRC,RECORD,AI,TESTS,BUNDLE,BASE,EX,INV,RESOLVE,TEMPLATE,NORMALIZE,OPA,AUTO,DEPLOY,VERIFY_NET,TIMER,REMEDIATE step;
     class APPROVE,ROUTE decision;
     class PENDING,BLOCK,EXPIRED,HUMAN,REJECT failure;
 ```
@@ -460,6 +479,12 @@ reviewer confirms the authoritative wording and applicability before AI
 drafting starts. An unconfirmed update stays pending, leaving the active
 policy unchanged. The versioned control record links the exact source and
 interpretation to acceptance criteria, tests, and the reviewed Rego change.
+Validation does not rely only on tests the drafter wrote for itself: a draft
+that compiles and passes its own tests can still be weaker than the
+requirement, so it is also scored against scenarios labeled independently of
+the drafter, and any draft that allows an expected-block scenario fails. The
+drafter may produce Rego directly or a spec read by a fixed, reviewed policy;
+H2 arms 1 and 2 compare these.
 An expiry event makes an exception invalid for new generation or deployment
 until it is reapproved. Rego does not remove a rule already installed on a
 device; removal or rollback still needs a controlled change and deployment.
@@ -467,12 +492,13 @@ device; removal or rollback still needs a controlled change and deployment.
 ### Current H1/H2 pilot mapped to the same workflow
 
 The next diagram maps the current pilot into the ideal workflow's six phases.
-The H2 candidate spec also feeds the policy evaluator for the benchmark; it is
-not activated. Status is encoded by border only:
+H2 drafts (arm 3 specs and arm 1 Rego) also feed the policy evaluator for the
+benchmark; none is activated. Status is encoded by border only:
 **thick solid** means implemented and verified within the synthetic pilot
 scope; **thin solid** means partial/demo implementation; **dotted** means no
-implementation. H2 currently has only its phrase-parser baseline; it is not
-general AI authoring or activation. All nodes use black borders and white
+implementation. H2 has its phrase-parser baseline (arm 3) and the arm 1
+language-model pipeline, which is built and tested with a fake model but has
+not been run against a real model. All nodes use black borders and white
 fills. Each step shows its actual filename, or says that no file exists. The
 summary below lists the remaining gaps.
 
@@ -488,8 +514,9 @@ flowchart TD
     end
     subgraph P2["Phase II: Policy Authoring & Approval"]
         direction LR
-        H2GEN["Draft H2 Policy Spec<br/>Baseline phrase parser; model arms planned<br/><br/><small>h2-pilot/nlacp_synthesizer.py</small>"]
-        TESTS["H1/H2 Synthetic Validation<br/>Rego/Python tests, sample gates, benchmark<br/><br/><small>h1-pilot/policy_test.rego<br/>h2-pilot/test_nlacp_synthesizer.py<br/>h2-pilot/run_h2.py<br/>.github/workflows/h1-policy-check.yml<br/>.github/workflows/h2-spec-check.yml</small>"]
+        H2GEN["Draft H2 Policy<br/>Arm 3 parser baseline + arm 1 model to Rego<br/>(arm 1 built, not run)<br/><br/><small>h2-pilot/nlacp_synthesizer.py<br/>h2-pilot/arm1_llm_rego.py</small>"]
+        LABELS["Independent Labeled Scenarios<br/>Layer D: 270 inputs; layer B: must-refuse<br/>(one labeller so far)<br/><br/><small>h2-pilot/datasets/<br/>h2-pilot/build_layer_d.py</small>"]
+        TESTS["H1/H2 Synthetic Validation<br/>Rego/Python tests, sample gates,<br/>layer D agreement, arm 3 benchmark<br/><br/><small>h1-pilot/policy_test.rego<br/>h2-pilot/test_nlacp_synthesizer.py<br/>h2-pilot/test_datasets.py<br/>h2-pilot/test_arm1.py<br/>h2-pilot/run_h2.py<br/>.github/workflows/h1-policy-check.yml<br/>.github/workflows/h2-spec-check.yml</small>"]
         APPROVE{"Approve Policy Release<br/><br/><small>No implementation file</small>"}
         BUNDLE["Static Policy and Spec Files<br/>No release bundle<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/policy_spec.json</small>"]
     end
@@ -499,12 +526,12 @@ flowchart TD
         EX["Provide Exception Intent<br/><br/><small>No implementation file</small>"]
         INV["Provide Device Metadata<br/>Four render examples only<br/><br/><small>h1-pilot/render_context.json</small>"]
         RESOLVE["Resolve Target Intent<br/>Select sample and template only<br/><br/><small>h1-pilot/render_h1_samples.py</small>"]
-        TEMPLATE["Render Candidate Config<br/>Four synthetic CLI examples<br/><br/><small>h1-pilot/templates/arista_eos_acl.j2<br/>h1-pilot/templates/cisco_iosxe_acl.j2</small>"]
+        TEMPLATE["Render Candidate Config<br/>IPv6 ACLs; refuses unrenderable rules;<br/>16 CLI files match templates<br/><br/><small>h1-pilot/templates/arista_eos_acl.j2<br/>h1-pilot/templates/cisco_iosxe_acl.j2</small>"]
         NORMALIZE["Parse Candidate CLI<br/><br/><small>No implementation file</small>"]
     end
     subgraph P4["Phase IV: Security & Compliance"]
         direction LR
-        OPA["Evaluate Normalized JSON<br/>Shared policy with reviewed or candidate spec; CLI not parsed<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/run_h1.py<br/>h2-pilot/run_h2.py</small>"]
+        OPA["Evaluate Normalized JSON<br/>Shared policy with reviewed or candidate spec,<br/>or arm 1 Rego (restricted, with timeouts);<br/>CLI not parsed<br/><br/><small>h1-pilot/policy.rego<br/>h1-pilot/run_h1.py<br/>h2-pilot/run_h2.py<br/>h2-pilot/arm1_llm_rego.py</small>"]
         BLOCK["Fail Simulated Gate<br/>Local or CI test failure<br/><br/><small>h1-pilot/run_h1.py<br/>h2-pilot/run_h2.py</small>"]
         EXPIRED["Detect Expired Exceptions<br/><br/><small>No implementation file</small>"]
     end
@@ -526,6 +553,9 @@ flowchart TD
     VERIFY_SRC -->|"confirmed"| RECORD
     VERIFY_SRC -. "unconfirmed" .-> PENDING
     RECORD --> H2GEN --> TESTS --> APPROVE
+    LABELS --> TESTS
+    TESTS -. "failed check, retry up to 3 (arm 1)" .-> H2GEN
+    H2GEN -. "requirement refused" .-> PENDING
     APPROVE -->|"approved"| BUNDLE
     APPROVE -. "revision requested" .-> H2GEN
     APPROVE -. "not approved" .-> PENDING
@@ -555,19 +585,27 @@ flowchart TD
     classDef partial fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000;
     classDef absent fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray:1 2,color:#000000;
     class TESTS implemented;
-    class SRC,VERIFY_SRC,RECORD,H2GEN,BUNDLE,BASE,INV,RESOLVE,TEMPLATE,OPA,BLOCK partial;
+    class SRC,VERIFY_SRC,RECORD,H2GEN,LABELS,BUNDLE,BASE,INV,RESOLVE,TEMPLATE,OPA,BLOCK partial;
     class MON,PENDING,APPROVE,EX,NORMALIZE,EXPIRED,ROUTE,AUTO,HUMAN,REJECT,DEPLOY,VERIFY_NET,TIMER,REMEDIATE absent;
 ```
 
 In the pilot, `TESTS` has a thick solid border because the Rego tests, H1
-sample gate, four template-output checks, H2 parser tests, and H2 benchmark
-run successfully for their synthetic inputs. Partial steps have thin solid
-borders because they do not form a parsed, automated deployment pipeline.
-Dotted-border steps have no implementation file. The GitHub Actions workflow
-runs tests and the H2 benchmark only. There is no automated source-update
-monitor or general AI/LLM authoring, production intent schema,
-exception/inventory integration, CLI parser, risk-based approval, device
-deployment, live verification, or expiry automation.
+sample gate, template checks, dataset checks, arm 1 loop tests (with a fake
+model), layer D agreement (270/270), and the arm 3 benchmark run successfully
+for their synthetic inputs. `LABELS` is partial because its labels come from
+one labeller and have not been independently reviewed. `H2GEN` is partial
+because arm 1 has not been run against a real model. Other partial steps have
+thin solid borders because they do not form a parsed, automated deployment
+pipeline. Dotted-border steps have no implementation file.
+
+Two GitHub Actions workflows run the checks: `h1-policy-check.yml` and
+`h2-spec-check.yml`, both with read-only permissions, pinned actions,
+hash-pinned dependencies, and timeouts. They run tests and the arm 3
+benchmark only; live arm 1 runs are manual and are not part of CI. No
+generated policy or spec is activated. There is no automated source-update
+monitor, production intent schema, exception/inventory integration, CLI
+parser, risk-based approval, device deployment, live verification, or expiry
+automation.
 
 ### Example intent values
 
@@ -731,10 +769,10 @@ not implement exception evaluation.
 
 ### Requirement-to-Rego stages, triggers, sample inputs/outputs, and tools
 
-Tools are illustrative alternatives, not all selected dependencies. The
-implemented H2 arm is a deterministic local baseline, not AI/LLM drafting. Any
-future AI-generated output must remain a proposal until checks pass and a
-compliance reviewer approves it.
+Tools are illustrative alternatives, not all selected dependencies. H2 has a
+deterministic local baseline (arm 3) and an AI drafting pipeline (arm 1) that
+is built but not yet run. AI-generated output remains a proposal until checks
+pass and a compliance reviewer approves it.
 
 | Stage | Example trigger | Sample input | Sample output | Up to 3 illustrative tools |
 |---|---|---|---|---|
@@ -742,8 +780,9 @@ compliance reviewer approves it.
 | Verify applicability | New update record created | Authoritative text, edition, clause, and current control mapping | Confirmed requirement record, or pending item; no policy change when unclear | ServiceNow GRC, Archer, OneTrust |
 | Record control and traceability | Compliance verification is complete | Exact source citation, clause ID, interpretation, acceptance criteria | Versioned record with control ID and planned test cases | Git, OSCAL, YAML/JSON schema |
 | H2 baseline spec proposal (arm 3, implemented) | Run `h2-pilot/run_h2.py` | One of 20 curated NLACP statements and the reviewed spec | Candidate spec, schema and weaker-than-reviewed checks, and 20-sample evaluation with the shared policy | Local parser, OPA CLI |
-| AI-assisted draft (future option) | Verified record is approved for drafting | Requirement record plus existing Rego and policy tests | Proposed control mapping, Rego diff, and test additions | GitHub Copilot, approved internal LLM service, retrieval over approved control docs |
-| Validate draft | AI proposal or reviewer edits are committed to a branch | Rego policy, tests, acceptance cases, and diff | `opa check`/`opa test` results; failures keep the draft out of the active bundle | OPA CLI, Conftest, GitHub Actions |
+| H2 arm 1: AI drafts Rego (implemented, not yet run) | Run `h2-pilot/arm1_llm_rego.py` | One curated or must-refuse statement, the input format, and the gate's environment (no reviewed spec, no labels) | Rego policy and the model's own tests, or a refusal; compile/test/contract results for each attempt; scores on the H1 samples and layer D | Claude API (Opus 5.5), OPA CLI with restricted capabilities |
+| AI-assisted draft in production (future option) | Verified record is approved for drafting | Requirement record plus existing Rego and policy tests | Proposed control mapping, Rego diff, and test additions | Approved internal LLM service, retrieval over approved control docs, GitHub Copilot |
+| Validate draft | AI proposal or reviewer edits are committed to a branch | Rego policy, tests, independently labeled scenarios, and diff | `opa check`/`opa test` results, labeled-scenario agreement, and unsafe acceptances; failures keep the draft out of the active bundle | OPA CLI, Conftest, GitHub Actions |
 | Approve and activate | Tests pass; review requested | Source-to-policy traceability, code diff, and test report | Compliance approval and a versioned policy bundle, or requested revisions | GitHub PR review, GitLab approval rules, ServiceNow GRC |
 
 Example requirement-update values:
@@ -795,9 +834,11 @@ The proposed values travel through the stages as follows:
 The current repository implements a small H1 pilot and the H2 test harness:
 active Rego driven by a reviewed spec file, Rego tests, hand-authored
 normalized device samples, the H1 sample gate, four template-rendered CLI
-examples, frozen H2 datasets (layers A, B, and D), and the deterministic
-phrase-parser baseline (H2 arm 3). The language-model arms and the timed human
-baseline that H2 needs are not built yet, and no generated spec is activated.
+examples, frozen H2 datasets (layers A, B, and D), the deterministic
+phrase-parser baseline (H2 arm 3), and the arm 1 language-model pipeline,
+which is built but has not been run against a real model. Arm 2 and the timed
+human baseline (arm 4) are not built yet, and no generated policy or spec is
+activated.
 The repository does not yet contain a production
 intent schema, a CLI parser/normalizer that feeds rendered artifacts back
 into Rego, inventory integration, risk-based approval, device deployment, or

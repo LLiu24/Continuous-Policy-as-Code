@@ -18,9 +18,12 @@ recorded business purpose is actually necessary and approved.
 
 - A checkout of this repository.
 - OPA CLI (`opa version`).
-- Python 3.9 or later (`python3 --version`).
+- Python 3.9 or later (`python3 --version`) for H1 and the H2 baseline.
 - Jinja2 is needed only for the optional template demonstration; install it
   with `python3 -m pip install -r h1-pilot/requirements.txt`.
+- For H2 arm 1 only: Python 3.10 or later, the packages in
+  `h2-pilot/requirements-arm1.txt`, and Anthropic credentials
+  (`ant auth login` or `ANTHROPIC_API_KEY`). Arm 1 calls a paid API.
 
 ## 1. Review the requirement and examples
 
@@ -68,11 +71,10 @@ These policy and sample checks also run in
 [GitHub Actions](./.github/workflows/h1-policy-check.yml) on pull requests,
 and on pushes to `main`, that change `h1-pilot/` or this how-to. The workflow
 can also be started manually. It checks Rego formatting, strict syntax, and
-tests, evaluates the 20 normalized
-samples and fail-closed cases, and runs the template checks. The H2 benchmark
-runs in its own [workflow](./.github/workflows/h2-spec-check.yml). This is a CI
-test gate only; it does not approve or deploy a network
-change.
+tests, evaluates the 20 normalized samples and fail-closed cases, and runs the
+template checks. The H2 checks run in their own
+[workflow](./.github/workflows/h2-spec-check.yml). This is a CI test gate
+only; it does not approve or deploy a network change.
 
 ## 3. Run the synthetic sample gate
 
@@ -82,8 +84,12 @@ python3 h1-pilot/run_h1.py
 
 The current example set has 10 expected allows, 10 expected blocks, and five
 fail-closed checks (incomplete JSON, malformed JSON, a missing policy file, a
-missing policy spec, and a weakened spec with a permit default). The runner reports each result and exits non-zero if an expected
-decision differs.
+missing policy spec, and a weakened spec with a permit default). The runner
+reports each result and exits non-zero if an expected decision differs.
+
+For a wider check, `python3 h2-pilot/run_h2.py` also evaluates the policy on
+270 independently labeled mutations of the compliant samples (H2 layer D) and
+reports how many decisions match their labels.
 
 The Python wrapper is a simulated gate. An OPA execution error or unusable
 decision blocks the simulated change and is reported as an error outcome; do
@@ -108,9 +114,12 @@ The templates are
 `h1-pilot/templates/cisco_iosxe_acl.j2`. They use
 `h1-pilot/samples/normalized_devices.json` for policy/flow values and
 `h1-pilot/render_context.json` for sample hostnames, ACL names, and interfaces.
-The renderer reuses the OPA evaluator in `h1-pilot/run_h1.py` and rejects
-noncanonical CIDR notation instead of silently normalizing it. It also refuses
-input the templates cannot render faithfully: a default other than deny,
+The renderer reuses the OPA evaluator in `h1-pilot/run_h1.py`. It accepts only
+canonical IPv6 prefixes inside the documentation range `2001:db8::/32` and
+rejects anything else instead of silently normalizing it. Hostname, ACL name,
+and interface values must match narrow patterns, so a stray space or newline
+cannot add a config line. It also refuses input the templates cannot render
+faithfully: a default other than deny,
 explicit deny rules, protocols other than tcp/udp, and ports that are not a
 single number from 1 to 65535. Without this, the rendered config could differ
 from what the policy evaluated (for example `permit ipv6 any any eq any`).
@@ -118,7 +127,8 @@ from what the policy evaluated (for example `permit ipv6 any any eq any`).
 Important boundary: the renderer does **not** parse the generated CLI. OPA
 evaluates the same hand-authored normalized JSON that was used to render the
 candidate; the text comparison checks template output against four synthetic
-fixtures. Nothing is deployed to a device.
+fixtures (all 16 renderable CLI files also match the templates). Nothing is
+deployed to a device.
 
 ## 4. Inspect one normalized decision
 
@@ -128,6 +138,7 @@ For example, evaluate the standalone compliant JSON input:
 opa eval \
   --format pretty \
   --data h1-pilot/policy.rego \
+  --data h1-pilot/policy_spec.json \
   --input h1-pilot/fixtures/compliant_input.json \
   data.h1.decision
 ```
@@ -143,6 +154,7 @@ and any failures or deviations. Report counts with denominators:
 - Non-compliant cases blocked / 10.
 - Compliant cases allowed / 10.
 - Fail-closed checks blocked / 5.
+- Layer D decisions matching their labels / 270 (from `h2-pilot/run_h2.py`).
 
 If measuring time, label Python runner duration as whole local script
 wall-time, not OPA engine latency. This small, synthetic set cannot establish
