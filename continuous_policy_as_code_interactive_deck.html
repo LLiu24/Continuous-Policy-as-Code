@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Continuous Policy-as-Code — Interactive Research Experience</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --bg-obsidian: #070911;
+      --bg-panel: rgba(16, 21, 36, 0.78);
+      --nyu-violet: #57068c;
+      --nyu-glow: #8b3dff;
+      --cyber-cyan: #00f0ff;
+      --emerald-pass: #10b981;
+      --crimson-block: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-obsidian);
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Subtle cyber grid backdrop */
+    .cyber-grid {
+      background-image:
+        linear-gradient(to right, rgba(139, 61, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    .glass-card {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(139, 61, 255, 0.22);
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+    }
+
+    .glass-card-hover {
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .glass-card-hover:hover {
+      transform: translateY(-3px);
+      border-color: rgba(0, 240, 255, 0.45);
+      box-shadow: 0 20px 45px -12px rgba(87, 6, 140, 0.35);
+    }
+
+    /* Animated packet flow line */
+    @keyframes flowDash {
+      to { stroke-dashoffset: -36; }
+    }
+    .packet-line {
+      stroke-dasharray: 8 10;
+      animation: flowDash 1.2s linear infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(139, 61, 255, 0.45); }
+      50% { box-shadow: 0 0 24px 4px rgba(0, 240, 255, 0.25); }
+    }
+    .pulse-ring {
+      animation: pulseGlow 3s infinite;
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(139, 61, 255, 0.25);
+      height: 8px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #00f0ff;
+      border: 3px solid #57068c;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.75);
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #070911; }
+    ::-webkit-scrollbar-thumb { background: #3b1764; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #57068c; }
+
+    /* =====================================================================
+       ADA VISUAL-FRIENDLY HIGH-CONTRAST MODE (WCAG AAA >= 7:1 CONTRAST)
+       ===================================================================== */
+    body.ada-mode {
+      --bg-obsidian: #ffffff;
+      --bg-panel: #f8fafc;
+      --nyu-violet: #3b0066;
+      --nyu-glow: #3b0066;
+      --cyber-cyan: #004d66;
+      --emerald-pass: #005a32;
+      --crimson-block: #990000;
+      background-color: #ffffff !important;
+      background-image: none !important;
+      color: #0a0a0a !important;
+      font-family: 'Atkinson Hyperlegible', 'Inter', system-ui, sans-serif !important;
+      font-size: 18px !important;
+      line-height: 1.65 !important;
+    }
+    body.ada-mode header {
+      background-color: #ffffff !important;
+      border-bottom: 3px solid #0a0a0a !important;
+    }
+    body.ada-mode section {
+      background-color: #ffffff !important;
+      border-top: 2px solid #cbd5e1 !important;
+    }
+    body.ada-mode .glass-card {
+      background: #f8fafc !important;
+      backdrop-filter: none !important;
+      border: 2px solid #1e293b !important;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+    }
+    body.ada-mode h1, body.ada-mode h2, body.ada-mode h3, body.ada-mode strong,
+    body.ada-mode .text-white {
+      color: #0a0a0a !important;
+    }
+    body.ada-mode h1 span {
+      background: none !important;
+      -webkit-text-fill-color: #3b0066 !important;
+      color: #3b0066 !important;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+    }
+    body.ada-mode .text-slate-200,
+    body.ada-mode .text-slate-300,
+    body.ada-mode .text-slate-400,
+    body.ada-mode .text-purple-200,
+    body.ada-mode .text-purple-300 {
+      color: #1e293b !important;
+    }
+    body.ada-mode .text-cyan-300,
+    body.ada-mode .text-cyan-400 {
+      color: #004d66 !important;
+      font-weight: 700 !important;
+    }
+    body.ada-mode .text-emerald-300,
+    body.ada-mode .text-emerald-400 {
+      color: #005a32 !important;
+      font-weight: 700 !important;
+    }
+    body.ada-mode .text-rose-300,
+    body.ada-mode .text-rose-400,
+    body.ada-mode .text-amber-300 {
+      color: #990000 !important;
+      font-weight: 700 !important;
+    }
+    body.ada-mode .bg-slate-900,
+    body.ada-mode .bg-slate-900\/70,
+    body.ada-mode .bg-slate-900\/80,
+    body.ada-mode .bg-slate-900\/90,
+    body.ada-mode .bg-purple-950\/40,
+    body.ada-mode .bg-purple-950\/50,
+    body.ada-mode .bg-purple-950\/60,
+    body.ada-mode .bg-purple-950\/70,
+    body.ada-mode .bg-purple-950\/80,
+    body.ada-mode .bg-cyan-950\/40 {
+      background-color: #f1f5f9 !important;
+      border-color: #334155 !important;
+      color: #0a0a0a !important;
+    }
+    body.ada-mode .bg-emerald-950,
+    body.ada-mode .bg-emerald-950\/20,
+    body.ada-mode .bg-emerald-950\/30,
+    body.ada-mode .bg-emerald-950\/60,
+    body.ada-mode .bg-emerald-950\/90,
+    body.ada-mode #sandboxOutputCard.border-emerald-500\/60 {
+      background-color: #ecfdf5 !important;
+      border-color: #005a32 !important;
+      color: #003d22 !important;
+    }
+    body.ada-mode .bg-rose-950,
+    body.ada-mode .bg-rose-950\/25,
+    body.ada-mode .bg-rose-950\/30,
+    body.ada-mode .bg-rose-950\/35,
+    body.ada-mode .bg-rose-950\/90,
+    body.ada-mode #sandboxOutputCard.border-rose-500\/70 {
+      background-color: #fef2f2 !important;
+      border-color: #990000 !important;
+      color: #660000 !important;
+    }
+    body.ada-mode pre {
+      background-color: #ffffff !important;
+      color: #0a0a0a !important;
+      border: 1.5px solid #475569 !important;
+      font-size: 14px !important;
+      line-height: 1.55 !important;
+    }
+    body.ada-mode .packet-line,
+    body.ada-mode .pulse-ring,
+    body.ada-mode .animate-ping,
+    body.ada-mode .animate-pulse {
+      animation: none !important;
+    }
+    body.ada-mode *:focus-visible {
+      outline: 3px solid #3b0066 !important;
+      outline-offset: 3px !important;
+    }
+    body.ada-mode #userGuideModal > div {
+      background-color: #ffffff !important;
+      border: 3px solid #0a0a0a !important;
+      color: #0a0a0a !important;
+    }
+    body.ada-mode .tab-btn.active {
+      background-color: #3b0066 !important;
+      color: #ffffff !important;
+      border-color: #0a0a0a !important;
+    }
+  </style>
+</head>
+<body class="cyber-grid selection:bg-purple-600 selection:text-white">
+
+  <!-- Top Sticky Navigation & Quick Chapter Rail (NYC Transit 2-Second Wayfinding) -->
+  <header class="sticky top-0 z-40 border-b border-purple-900/50 bg-[#070911]/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="#hero" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center font-mono-code font-bold text-white shadow-lg" style="background: linear-gradient(135deg, #57068c, #8b3dff);">
+          PaC
+        </div>
+        <div class="hidden sm:block">
+          <div class="text-sm font-bold text-white tracking-tight group-hover:text-cyan-300 transition flex items-center gap-2">
+            <span>Continuous Policy-as-Code</span>
+            <span class="hidden xl:inline-flex items-center gap-1 text-[10px] font-mono-code px-2 py-0.5 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-600/50">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Pilot Verified &bull; OPA v1.22.2
+            </span>
+          </div>
+          <div class="text-[11px] text-purple-300/80">NYU Tandon &bull; PCI DSS v4.0.1 Sec. 1.3.1</div>
+        </div>
+      </a>
+
+      <!-- Chapter Jump Pills -->
+      <nav aria-label="Section Wayfinding" class="hidden lg:flex items-center gap-1 text-xs font-medium">
+        <a href="#hero" data-nav="hero" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">Start Here</a>
+        <a href="#ch1" data-nav="ch1" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">1. Speed Gap</a>
+        <a href="#ch2" data-nav="ch2" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">2. Threat Map</a>
+        <a href="#ch3" data-nav="ch3" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">3. Live Code Gate</a>
+        <a href="#ch4" data-nav="ch4" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">4. 6-Step Flow</a>
+        <a href="#ch5" data-nav="ch5" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">5. Test Results</a>
+        <a href="#ch6" data-nav="ch6" class="nav-pill px-2.5 py-1.5 rounded-full text-slate-300 hover:text-white hover:bg-purple-900/40 transition">6. Limits &amp; Next</a>
+      </nav>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="adaToggleBtn" aria-pressed="false" aria-label="Toggle High-Contrast ADA Mode" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-amber-400/50 bg-amber-950/40 text-amber-200 hover:bg-amber-900/50 transition cursor-pointer flex items-center gap-1.5">
+          <i class="fa-solid fa-universal-access"></i>
+          <span>High-Contrast / ADA <kbd class="hidden md:inline ml-1 px-1.5 py-0.5 text-[10px] bg-slate-800 text-slate-200 rounded border border-slate-600">A</kbd></span>
+        </button>
+        <button id="toggleGuideBtn" aria-expanded="false" aria-controls="userGuideModal" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-cyan-400/40 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/50 transition cursor-pointer flex items-center gap-1.5">
+          <i class="fa-solid fa-compass"></i>
+          <span>Quick Tour / Guide <kbd class="hidden md:inline ml-1 px-1.5 py-0.5 text-[10px] bg-slate-800 text-slate-200 rounded border border-slate-600">G</kbd></span>
+        </button>
+        <a href="https://github.com/LLiu24/Continuous-Policy-as-Code" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-purple-700 hover:bg-purple-600 text-white transition flex items-center gap-1.5">
+          <i class="fa-brands fa-github"></i>
+          <span class="hidden sm:inline">GitHub</span>
+        </a>
+      </div>
+    </div>
+    <!-- Scroll Progress Bar -->
+    <div class="w-full h-[2px] bg-slate-900">
+      <div id="scrollProgress" class="h-full bg-gradient-to-r from-purple-500 via-fuchsia-500 to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
+    </div>
+  </header>
+
+  <!-- HERO / START HERE -->
+  <section id="hero" data-chapter="0" class="relative pt-12 pb-20 sm:pt-16 sm:pb-24 px-4 sm:px-6 overflow-hidden">
+    <!-- Ambient Glow Orbs -->
+    <div class="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full blur-[130px] opacity-30" style="background:#57068c;"></div>
+    <div class="pointer-events-none absolute top-28 right-1/5 w-80 h-80 rounded-full blur-[130px] opacity-20" style="background:#00f0ff;"></div>
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <!-- Left Copy -->
+      <div class="lg:col-span-7 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-purple-500/40 bg-purple-950/50 text-xs font-semibold text-purple-200">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+          <span>NYU Tandon Research Showcase &bull; Automated Network Safety Gate</span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-6xl font-bold text-white leading-[1.08] tracking-tight">
+          Continuous <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-fuchsia-300 to-cyan-300">Policy-as-Code</span>
+        </h1>
+
+        <!-- Everyday Plain-English Hook -->
+        <div class="p-4 sm:p-5 rounded-2xl border border-cyan-400/35 bg-cyan-950/20">
+          <p class="text-base sm:text-lg text-white font-medium leading-relaxed">
+            <i class="fa-solid fa-vault text-cyan-400 mr-2"></i>
+            “Letting AI draft network firewall rules is like having a <strong>super-fast intern</strong> who occasionally forgets to lock the vault door.”
+          </p>
+          <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+            Banks use AI copilots to write router and switch updates in seconds—but AI can silently weaken security rules. Our automated gate checks every change against <strong class="text-white">PCI DSS v4.0.1 Sec. 1.3.1</strong> in milliseconds before it can touch a live network.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 pt-1">
+          <a href="#ch3" class="px-6 py-3.5 rounded-xl font-semibold text-sm text-white shadow-lg shadow-purple-900/50 hover:scale-[1.02] transition flex items-center gap-2" style="background: linear-gradient(135deg, #57068c, #8b3dff);">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>Try Breaking the Rules (Live Code Gate)</span>
+          </a>
+          <button id="heroGuideTrigger" class="px-5 py-3.5 rounded-xl font-semibold text-sm text-slate-200 border border-slate-700 bg-slate-900/70 hover:border-cyan-400/50 hover:text-white transition flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-map-signs text-cyan-400"></i>
+            <span>60-Second Quick Tour</span>
+          </button>
+        </div>
+
+        <!-- Three Plain-English KPI Cards -->
+        <div class="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-800/90">
+          <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-2xl sm:text-3xl font-display font-bold text-white">100%</div>
+            <div class="text-xs font-bold text-purple-300 mt-0.5">Unsafe Changes Caught</div>
+            <div class="text-[11px] text-slate-400 mt-1">200 of 200 risky mutations blocked before going live (Sec. VI.B)</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-2xl sm:text-3xl font-display font-bold text-emerald-400">0%</div>
+            <div class="text-xs font-bold text-emerald-300 mt-0.5">False Alarms</div>
+            <div class="text-[11px] text-slate-400 mt-1">All 70 safe updates passed without slowing engineers down (Sec. VI.B)</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-2xl sm:text-3xl font-display font-bold text-cyan-400">&lt; 25 ms</div>
+            <div class="text-xs font-bold text-cyan-300 mt-0.5">Safety Check Speed</div>
+            <div class="text-[11px] text-slate-400 mt-1">Faster than a blink—adds &lt;1% time to automated pipelines (Sec. IV.A)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Interactive Live Telemetry Visualizer -->
+      <div class="lg:col-span-5">
+        <div class="glass-card rounded-2xl p-6 pulse-ring relative">
+          <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+              <span class="ml-2 font-mono-code text-xs text-slate-300">Digital Vault Door (CI/CD Gate)</span>
+            </div>
+            <span class="text-[11px] font-mono-code px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/50">DEFAULT DENY</span>
+          </div>
+
+          <!-- Animated SVG Pipeline Graphic -->
+          <svg viewBox="0 0 420 250" class="w-full h-auto" role="img" aria-label="Diagram showing AI Copilot draft and Approved Rulebook entering the OPA Safety Gate, routing safe changes to Router CLI and blocking risky changes.">
+            <line x1="95" y1="65" x2="175" y2="125" stroke="#8b3dff" stroke-width="2.5" class="packet-line" />
+            <line x1="95" y1="185" x2="175" y2="125" stroke="#00f0ff" stroke-width="2.5" class="packet-line" />
+            <line x1="245" y1="125" x2="325" y2="65" stroke="#10b981" stroke-width="2.5" class="packet-line" />
+            <line x1="245" y1="125" x2="325" y2="185" stroke="#ef4444" stroke-width="2.5" class="packet-line" />
+
+            <!-- Left Input Nodes -->
+            <g transform="translate(10, 35)">
+              <rect width="100" height="56" rx="10" fill="#13192c" stroke="#8b3dff" stroke-width="1.5"/>
+              <text x="50" y="25" fill="#e9d5ff" font-size="11" font-weight="700" text-anchor="middle">AI Draft</text>
+              <text x="50" y="41" fill="#94a3b8" font-size="9" font-family="JetBrains Mono" text-anchor="middle">Proposed Change</text>
+            </g>
+            <g transform="translate(10, 155)">
+              <rect width="100" height="56" rx="10" fill="#13192c" stroke="#00f0ff" stroke-width="1.5"/>
+              <text x="50" y="25" fill="#cffafe" font-size="11" font-weight="700" text-anchor="middle">Rulebook</text>
+              <text x="50" y="41" fill="#94a3b8" font-size="9" font-family="JetBrains Mono" text-anchor="middle">policy_spec.json</text>
+            </g>
+
+            <!-- Center OPA Gate -->
+            <g transform="translate(155, 85)">
+              <rect width="110" height="80" rx="14" fill="#330662" stroke="#c084fc" stroke-width="2"/>
+              <text x="55" y="33" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">SAFETY GATE</text>
+              <text x="55" y="50" fill="#d8b4fe" font-size="9.5" font-family="JetBrains Mono" text-anchor="middle">OPA / Rego Check</text>
+              <text x="55" y="66" fill="#00f0ff" font-size="9" font-family="JetBrains Mono" text-anchor="middle">Locked by Default</text>
+            </g>
+
+            <!-- Right Output Nodes -->
+            <g transform="translate(310, 35)">
+              <rect width="100" height="56" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.5"/>
+              <text x="50" y="25" fill="#d1fae5" font-size="11" font-weight="700" text-anchor="middle">PASS &rarr; Deploy</text>
+              <text x="50" y="41" fill="#6ee7b7" font-size="9" font-family="JetBrains Mono" text-anchor="middle">Router CLI Ready</text>
+            </g>
+            <g transform="translate(310, 155)">
+              <rect width="100" height="56" rx="10" fill="#450a0a" stroke="#ef4444" stroke-width="1.5"/>
+              <text x="50" y="25" fill="#fee2e2" font-size="11" font-weight="700" text-anchor="middle">BLOCK &rarr; Halt</text>
+              <text x="50" y="41" fill="#fca5a5" font-size="9" font-family="JetBrains Mono" text-anchor="middle">0 Unsafe Leaks</text>
+            </g>
+          </svg>
+
+          <div class="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+            <span>Author: <strong class="text-slate-200">Lingjing Liu</strong> (NYU Tandon)</span>
+            <span class="font-mono-code text-purple-300">Paper Sec. I–VIII</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 1: INTERACTIVE "SPEED VS. SAFETY GAP" SIMULATOR (SEC. I-II) -->
+  <section id="ch1" data-chapter="1" class="py-20 px-4 sm:px-6 border-t border-slate-800/80 bg-[#090d18]/70">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+        <div>
+          <span class="font-mono-code text-xs font-bold tracking-widest uppercase text-cyan-400">Chapter 01 &bull; Paper Sec. I–II</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1">The Speed vs. Safety Gap Simulator</h2>
+        </div>
+        <p class="text-sm text-slate-300 max-w-md">
+          Slide the dial below to see what happens when engineers adopt AI copilots faster than human security teams can review changes.
+        </p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 sm:p-8">
+        <!-- Plain-English AI Adoption Slider -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 mb-7 border-b border-slate-800">
+          <div class="space-y-1">
+            <label for="aiAdoptionSlider" class="text-base font-bold text-white flex flex-wrap items-center gap-2">
+              <i class="fa-solid fa-sliders text-cyan-400"></i>
+              <span>How much are engineers using AI Copilots?</span>
+              <span id="adoptionBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono-code bg-purple-900 text-purple-100 border border-purple-500/50">50% Adoption (~160 Updates/wk)</span>
+            </label>
+            <p class="text-xs text-slate-400">0% = Manual engineering only (~20 updates/wk) &rarr; 100% = Heavy AI Copilot use (~300 updates/wk).</p>
+          </div>
+          <div class="w-full lg:w-80 space-y-1.5">
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-mono-code text-slate-400">0%</span>
+              <input id="aiAdoptionSlider" type="range" min="0" max="100" value="50" aria-label="AI Copilot Adoption Percentage" class="w-full">
+              <span class="text-xs font-mono-code text-cyan-300">100%</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Manual Only</span>
+              <span>Balanced</span>
+              <span>Heavy AI Copilot Use</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Methodology & Paper Basis Info Drawer -->
+        <div class="mb-7">
+          <button id="toggleCalcBasisBtn" aria-expanded="false" aria-controls="calcBasisPanel" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border border-purple-500/40 bg-purple-950/40 text-purple-200 hover:border-cyan-400/60 transition cursor-pointer">
+            <i class="fa-solid fa-circle-info text-cyan-400"></i>
+            <span>Where do these numbers come from? (Paper Basis &amp; Math)</span>
+            <i id="calcBasisChevron" class="fa-solid fa-chevron-down text-[10px] ml-1 transition-transform"></i>
+          </button>
+
+          <div id="calcBasisPanel" class="hidden mt-3 p-5 rounded-xl bg-slate-900/95 border border-purple-500/30 text-xs text-slate-300 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+              <span class="font-bold text-white uppercase tracking-wider">Parameter Provenance (Direct Paper Targets vs. Illustrative Comparison Ratios)</span>
+              <span class="font-mono-code text-cyan-300">Ref: Sec. I–II, Sec. IV.A &amp; H2</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-3.5 rounded-lg bg-slate-950/70 border border-emerald-500/30">
+                <div class="font-mono-code font-bold text-emerald-400 mb-1">&le; 25 ms / PR &amp; 7.50 sec (Direct Paper Target)</div>
+                <p class="leading-relaxed"><strong>From Sec. IV.A (H1):</strong> Target policy gate latency is &tau;<sub>p95</sub> &le; 25 ms (&tau;<sub>p50</sub> &le; 10 ms, &lt;1% of standard CI/CD runtime). At 300 updates/week, 300 &times; 25 ms = <strong>7.50 seconds</strong> total automated check time.</p>
+              </div>
+              <div class="p-3.5 rounded-lg bg-slate-950/70 border border-purple-500/30">
+                <div class="font-mono-code font-bold text-purple-300 mb-1">~4 sec AI Draft vs. ~4 hr Review (Illustrative)</div>
+                <p class="leading-relaxed"><strong>Operational Comparison Ratio:</strong> Models the paper's qualitative contrast in Sec. I–II &amp; H2 (AI copilots drafting changes in seconds vs. manual compliance review taking days/weeks) using a conservative 4-hour manual review baseline.</p>
+              </div>
+              <div class="p-3.5 rounded-lg bg-slate-950/70 border border-cyan-500/30">
+                <div class="font-mono-code font-bold text-cyan-300 mb-1">3,600&times; Speed Ratio (Derived Math)</div>
+                <p class="leading-relaxed"><strong>Arithmetic Ratio:</strong> Comparing a 4-hour manual review (14,400 seconds) against a 4-second AI copilot draft yields 14,400 s &divide; 4 s = <strong>3,600&times; faster</strong> change creation than human audit capacity.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Unmistakable Status Bars with Transit-Style Status Badges -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Track 1: AI Config Draft Speed -->
+          <div class="rounded-xl p-5 bg-slate-900/90 border border-purple-500/40 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-purple-200">
+                  <span class="w-5 h-5 rounded-full bg-purple-600 text-white text-[11px] flex items-center justify-center font-mono-code">A</span>
+                  AI Config Draft Speed
+                </span>
+                <span class="font-mono-code text-[11px] px-2.5 py-0.5 rounded-full bg-purple-950 text-purple-200 border border-purple-500/40">Seconds per update</span>
+              </div>
+              <div class="text-3xl font-display font-bold text-white mb-1" id="aiTimeMetric">10.7 mins</div>
+              <p class="text-xs text-slate-300 mb-4">Time to generate <span class="pr-mirror font-bold text-white">160</span> network updates (~4 sec each). Fast, but non-deterministic.</p>
+            </div>
+            <div>
+              <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="aiSpeedBar" class="h-full bg-gradient-to-r from-purple-600 to-fuchsia-400 rounded-full transition-all duration-200" style="width: 65%;"></div>
+              </div>
+              <div class="mt-2.5 flex items-center justify-between text-[11px] font-mono-code text-purple-300">
+                <span><i class="fa-solid fa-bolt mr-1"></i>3,600&times; faster than manual review</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Track 2: Human Audit Capacity -->
+          <div class="rounded-xl p-5 bg-slate-900/90 border border-slate-700 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-200">
+                  <span class="w-5 h-5 rounded-full bg-slate-600 text-white text-[11px] flex items-center justify-center font-mono-code">B</span>
+                  Human Audit Capacity
+                </span>
+                <span class="font-mono-code text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">Days/weeks per review</span>
+              </div>
+              <div class="text-3xl font-display font-bold text-slate-200 mb-1" id="humanCapMetric">20 / 160</div>
+              <p class="text-xs text-slate-400 mb-4">Updates humans can manually inspect (~4 hrs/review = 640 hrs backlog for <span class="pr-mirror">160</span> updates).</p>
+            </div>
+            <div>
+              <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="humanCapBar" class="h-full bg-slate-400 rounded-full transition-all duration-200" style="width: 13%;"></div>
+              </div>
+              <div class="mt-2.5 text-[11px] font-mono-code text-slate-400">
+                <i class="fa-solid fa-user-clock mr-1"></i>Fixed human bandwidth (~20 deep audits/wk)
+              </div>
+            </div>
+          </div>
+
+          <!-- Track 3: Unchecked Risk Window (Red Warning Badge) -->
+          <div class="rounded-xl p-5 bg-rose-950/25 border-2 border-rose-500/60 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-300">
+                  <span class="w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] flex items-center justify-center font-bold">!</span>
+                  Unchecked Risk Window
+                </span>
+                <span class="font-mono-code text-[11px] px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-bold">WARNING</span>
+              </div>
+              <div class="text-3xl font-display font-bold text-rose-400 mb-1" id="uncheckedMetric">88% Unchecked</div>
+              <p class="text-xs text-slate-200 mb-4"><strong id="uncheckedCount" class="text-rose-300">140 updates/wk</strong> risk reaching live routers before humans can check them—unless our <strong class="text-emerald-300" id="pacTimeMetric">4.00 sec</strong> OPA gate blocks bad rules.</p>
+            </div>
+            <div>
+              <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="uncheckedBar" class="h-full bg-rose-500 rounded-full transition-all duration-200" style="width: 88%;"></div>
+              </div>
+              <div class="mt-2.5 text-[11px] font-mono-code text-emerald-300">
+                <i class="fa-solid fa-shield-check mr-1"></i>OPA Gate checks all <span class="pr-mirror">160</span> PRs in <span id="pacTimeInline">4.00 sec</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 2: INTERACTIVE STRIDE THREAT MAP (SEC. III.B) -->
+  <section id="ch2" data-chapter="2" class="py-20 px-4 sm:px-6 border-t border-slate-800/80">
+    <div class="max-w-7xl mx-auto">
+      <div class="mb-10">
+        <span class="font-mono-code text-xs font-bold tracking-widest uppercase text-cyan-400">Chapter 02 &bull; Paper Sec. III.B</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1">Interactive STRIDE Threat Map</h2>
+        <p class="text-sm text-slate-300 mt-2 max-w-2xl">
+          Security teams use <strong>STRIDE</strong> to spot six ways a system can be attacked or broken. Click any tile below for a 2-second plain-English breakdown and how our gate stops it.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- Left 6 Clickable Vector Tiles with Plain-English Subtitles -->
+        <div class="lg:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-3.5" id="strideGrid">
+          <button data-stride="S" class="stride-btn active text-left p-4 rounded-xl border-2 border-cyan-400 bg-purple-950/60 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="w-9 h-9 rounded-lg bg-purple-700 text-white flex items-center justify-center font-display font-bold">S</span>
+              <span class="text-[10px] font-mono-code text-cyan-300 uppercase">Active</span>
+            </div>
+            <div class="text-sm font-bold text-white">Spoofing</div>
+            <div class="text-xs text-cyan-200 mt-0.5 font-medium">“Fake Identity”</div>
+          </button>
+
+          <button data-stride="T" class="stride-btn text-left p-4 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-purple-500/50 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="w-9 h-9 rounded-lg bg-slate-800 text-rose-400 flex items-center justify-center font-display font-bold">T</span>
+            </div>
+            <div class="text-sm font-bold text-white">Tampering</div>
+            <div class="text-xs text-slate-300 mt-0.5">“Sneaky Rule Edits”</div>
+          </button>
+
+          <button data-stride="R" class="stride-btn text-left p-4 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-purple-500/50 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="w-9 h-9 rounded-lg bg-slate-800 text-amber-400 flex items-center justify-center font-display font-bold">R</span>
+            </div>
+            <div class="text-sm font-bold text-white">Repudiation</div>
+            <div class="text-xs text-slate-300 mt-0.5">“Missing Paper Trail”</div>
+          </button>
+
+          <button data-stride="I" class="stride-btn text-left p-4 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-purple-500/50 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="w-9 h-9 rounded-lg bg-slate-800 text-cyan-400 flex items-center justify-center font-display font-bold">I</span>
+            </div>
+            <div class="text-sm font-bold text-white">Info Disclosure</div>
+            <div class="text-xs text-slate-300 mt-0.5">“Leaking Network Maps”</div>
+          </button>
+
+          <button data-stride="D" class="stride-btn text-left p-4 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-purple-500/50 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="w-9 h-9 rounded-lg bg-slate-800 text-rose-400 flex items-center justify-center font-display font-bold">D</span>
+            </div>
+            <div class="text-sm font-bold text-white">Denial of Service</div>
+            <div class="text-xs text-slate-300 mt-0.5">“Accidental Outage”</div>
+          </button>
+
+          <button data-stride="E" class="stride-btn text-left p-4 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-purple-500/50 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="w-9 h-9 rounded-lg bg-slate-800 text-fuchsia-400 flex items-center justify-center font-display font-bold">E</span>
+            </div>
+            <div class="text-sm font-bold text-white">Elevation of Privilege</div>
+            <div class="text-xs text-slate-300 mt-0.5">“Unauthorized Admin”</div>
+          </button>
+        </div>
+
+        <!-- Right Glanceable Plain-English Risk & Defense Card -->
+        <div class="lg:col-span-6 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between" id="strideInspector">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <span id="strideBadge" class="px-3 py-1 rounded-full text-xs font-mono-code font-bold bg-rose-950 text-rose-300 border border-rose-700/50">S &bull; SPOOFING (“FAKE IDENTITY”)</span>
+              <span class="text-xs font-mono-code text-slate-400">Protected Asset: Core Routers &amp; CI Gate</span>
+            </div>
+            <h3 id="strideTitle" class="font-display text-2xl font-bold text-white mb-4">Someone Pretends to Be an Approved Engineer or Bot</h3>
+            <div class="p-4 rounded-xl bg-rose-950/30 border border-rose-800/50 mb-4">
+              <div class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Plain-English Risk</div>
+              <p id="strideAttack" class="text-sm text-slate-200 leading-relaxed">
+                An attacker impersonates an authorized engineer or automation script to slip fake router commands into the deployment queue.
+              </p>
+            </div>
+            <div class="p-4 rounded-xl bg-emerald-950/30 border border-emerald-800/50">
+              <div class="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1"><i class="fa-solid fa-shield-halved mr-1.5"></i>How Our Gate Stops It</div>
+              <p id="strideDefense" class="text-sm text-slate-200 leading-relaxed">
+                Every traffic rule must match a pre-approved ticket ID (<code class="text-cyan-300">approval_id</code>) in our locked rulebook (<code class="text-cyan-300">policy_spec.json</code>) inside read-only CI pipelines.
+              </p>
+            </div>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+            <span>Protected Zone: <strong class="text-white">Cardholder Data Environment (CDE)</strong></span>
+            <span class="text-cyan-400 font-mono-code">PCI DSS v4.0.1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 3: LIVE POLICY GATE SANDBOX — "TRY BREAKING THE RULES" (CENTERPIECE) -->
+  <section id="ch3" data-chapter="3" class="py-20 px-4 sm:px-6 border-t border-slate-800/80 bg-[#090d18]/90">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="font-mono-code text-xs font-bold tracking-widest uppercase text-cyan-400">Chapter 03 &bull; Live Prototype Lab (GitHub Repo &amp; Sec. VI.A)</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1">Live Policy Gate Sandbox: “Try Breaking the Rules”</h2>
+        </div>
+        <div class="text-xs font-mono-code px-3 py-1.5 rounded-lg bg-purple-950/80 border border-purple-700/50 text-purple-200">
+          Rulebook: PCI DSS v4.0.1 Sec. 1.3.1 &bull; Engine: OPA v1.22.2
+        </div>
+      </div>
+
+      <p class="text-sm text-slate-300 mb-6 max-w-3xl">
+        Pick a scenario below to watch how a proposed network change travels from a <strong>digital building permit (Step 1)</strong> through our <strong>automated inspector (Step 2)</strong> before any <strong>live router commands (Step 3)</strong> can be created.
+      </p>
+
+      <!-- 3 Crystal-Clear Action-Oriented Scenario Buttons -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" id="presetButtons">
+        <button data-preset="valid" class="preset-btn active text-left p-4 rounded-xl border-2 border-emerald-400 bg-emerald-950/30 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-bold bg-emerald-500 text-slate-950">SCENARIO 1 [PASS]</span>
+            <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+          </div>
+          <div class="text-base font-bold text-white">Approved Web Traffic (APR-CDE-101)</div>
+          <div class="text-xs text-slate-200 mt-1">Valid HTTPS port 443 request with an approved ticket ID.</div>
+        </button>
+
+        <button data-preset="unapproved_port" class="preset-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/80 hover:border-rose-400/60 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-bold bg-rose-600 text-white">SCENARIO 2 [BLOCK]</span>
+            <i class="fa-solid fa-circle-xmark text-rose-400 text-lg"></i>
+          </div>
+          <div class="text-base font-bold text-white">AI Hallucinates Open SSH (Port 22)</div>
+          <div class="text-xs text-slate-300 mt-1">AI copilot tries to open an unapproved remote admin port.</div>
+        </button>
+
+        <button data-preset="fault_injection" class="preset-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/80 hover:border-rose-400/60 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-bold bg-rose-600 text-white">SCENARIO 3 [BLOCK]</span>
+            <i class="fa-solid fa-shield-halved text-rose-400 text-lg"></i>
+          </div>
+          <div class="text-base font-bold text-white">Broken / Missing Approval File</div>
+          <div class="text-xs text-slate-300 mt-1">Corrupted input or missing OS/spec metadata (Fail-Closed test).</div>
+        </button>
+      </div>
+
+      <!-- 4 Invariant Live Checklist -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6" id="invariantStrip">
+        <div id="inv1Card" class="p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 flex items-center gap-3">
+          <i class="fa-solid fa-check-circle text-emerald-400 text-lg"></i>
+          <div>
+            <div class="text-xs font-bold text-white">Check 1: Approved Hardware</div>
+            <div class="text-[11px] text-emerald-300">arista_eos 4.31.2F</div>
+          </div>
+        </div>
+        <div id="inv2Card" class="p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 flex items-center gap-3">
+          <i class="fa-solid fa-check-circle text-emerald-400 text-lg"></i>
+          <div>
+            <div class="text-xs font-bold text-white">Check 2: Default Lock</div>
+            <div class="text-[11px] text-emerald-300">default_action == "deny"</div>
+          </div>
+        </div>
+        <div id="inv3Card" class="p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 flex items-center gap-3">
+          <i class="fa-solid fa-check-circle text-emerald-400 text-lg"></i>
+          <div>
+            <div class="text-xs font-bold text-white">Check 3: Matching Ticket</div>
+            <div class="text-[11px] text-emerald-300">APR-CDE-101 verified</div>
+          </div>
+        </div>
+        <div id="inv4Card" class="p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 flex items-center gap-3">
+          <i class="fa-solid fa-check-circle text-emerald-400 text-lg"></i>
+          <div>
+            <div class="text-xs font-bold text-white">Check 4: Valid IPv6 &amp; Reason</div>
+            <div class="text-[11px] text-emerald-300">2001:db8::/32 + Purpose</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Step Wayfinding Code Pipeline -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- Step 1: Incoming Request -->
+        <div class="lg:col-span-4 glass-card rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-4 py-3 bg-slate-900 border-b border-slate-800">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">Step 1: Incoming Request</span>
+              <span class="font-mono-code text-[11px] text-slate-400">policy_spec.json + input</span>
+            </div>
+            <div class="text-[11px] text-slate-300 mt-0.5 italic">“The digital building permit”</div>
+          </div>
+          <pre id="sandboxInputCode" class="font-mono-code text-xs leading-relaxed p-4 text-slate-200 overflow-x-auto flex-grow"></pre>
+          <div id="step1Callout" class="px-4 py-2.5 bg-slate-900/95 border-t border-slate-800 text-xs text-cyan-200">
+            <i class="fa-solid fa-tag mr-1.5 text-cyan-400"></i><strong>Plain English:</strong> Lists the router model, ticket ID (<code class="text-white">APR-CDE-101</code>), and exact network port requested.
+          </div>
+        </div>
+
+        <!-- Step 2: Automated Inspector -->
+        <div class="lg:col-span-4 glass-card rounded-2xl overflow-hidden flex flex-col border-purple-500/40">
+          <div class="px-4 py-3 border-b border-purple-800/60" style="background:#260747;">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-200">Step 2: Automated Inspector</span>
+              <span class="font-mono-code text-[11px] text-purple-300">pci_dss_1_3_1.rego</span>
+            </div>
+            <div class="text-[11px] text-purple-200/90 mt-0.5 italic">“Guilty until proven innocent (default allow := false)”</div>
+          </div>
+          <pre class="font-mono-code text-xs leading-relaxed p-4 text-purple-100 overflow-x-auto flex-grow">package pci_dss.req_1_3_1
+import rego.v1
+
+# 1. Start locked (Fail-Closed)
+default allow := false
+
+# 2. Unlock ONLY if all 4 rules pass
+allow if {
+  valid_platform
+  input.default_action == "deny"
+  all_flows_approved
+}
+
+# 3. Match ticket, IPv6, protocol &amp; port
+all_flows_approved if {
+  every f in input.flows {
+    some s in data.spec.approved_flows
+    f.approval_id == s.approval_id
+    f.src == s.src; f.dst == s.dst
+    f.proto == s.proto; f.port == s.port
+  }
+}</pre>
+          <div id="opaDecisionBanner" class="px-4 py-2.5 bg-emerald-950/90 border-t border-emerald-700/50 text-xs font-mono-code font-bold text-emerald-300 flex items-center justify-between">
+            <span>VERDICT: ALLOW (All 4 Checks Passed)</span>
+            <span>4.1 ms</span>
+          </div>
+        </div>
+
+        <!-- Step 3: Gated Result -->
+        <div id="sandboxOutputCard" class="lg:col-span-4 rounded-2xl overflow-hidden flex flex-col border-2 border-emerald-500/60 bg-[#081712]">
+          <div id="sandboxOutputHeader" class="px-4 py-3 bg-emerald-950 border-b border-emerald-800/60">
+            <div class="flex items-center justify-between">
+              <span id="sandboxOutputTitle" class="text-xs font-bold uppercase tracking-wider text-emerald-300">Step 3: Gated Result</span>
+              <span id="sandboxOutputBadge" class="font-mono-code text-[11px] px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold">ALLOWED &rarr; RENDERED</span>
+            </div>
+            <div class="text-[11px] text-emerald-200/90 mt-0.5 italic">“Only renders router CLI if Step 2 says ALLOW”</div>
+          </div>
+          <pre id="sandboxOutputCode" class="font-mono-code text-xs leading-relaxed p-4 text-emerald-100 overflow-x-auto flex-grow"></pre>
+          <div id="sandboxOutputFooter" class="px-4 py-2.5 bg-emerald-950/60 border-t border-emerald-800/50 text-xs text-emerald-200">
+            <i class="fa-solid fa-receipt mr-1.5"></i><strong>Audit Receipt:</strong> Tamper-proof NIST OSCAL log saved automatically.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 4: 6-STEP LIFECYCLE WAYFINDING MAP (SEC. VI.D) -->
+  <section id="ch4" data-chapter="4" class="py-20 px-4 sm:px-6 border-t border-slate-800/80">
+    <div class="max-w-7xl mx-auto">
+      <div class="mb-10">
+        <span class="font-mono-code text-xs font-bold tracking-widest uppercase text-cyan-400">Chapter 04 &bull; Paper Sec. VI.D</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1">6-Step Lifecycle Wayfinding Map</h2>
+        <p class="text-sm text-slate-300 mt-2 max-w-3xl">
+          Follow the end-to-end route from plain-English compliance rules to live network enforcement. Click any station below to see <strong>what happens</strong>, <strong>who runs it</strong>, and its <strong>current status</strong>.
+        </p>
+      </div>
+
+      <!-- Transit-Style Route Status Legend -->
+      <div class="flex flex-wrap items-center gap-4 mb-5 text-xs">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-950/80 border border-purple-500/50 text-purple-200 font-semibold">
+          <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>BUILT &amp; VERIFIED — PILOT (Steps 3–5)
+        </span>
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-300 font-semibold">
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>STAGED — NEXT PHASE (Steps 1–2 &amp; 6)
+        </span>
+      </div>
+
+      <!-- 6 Interactive Station Nodes -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" id="phaseNodes">
+        <button data-phase="1" class="phase-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-code text-xs font-bold text-slate-400">STEP 01</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">STAGED • H2</span>
+          </div>
+          <div class="text-sm font-bold text-white">Plain-English Rules</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Policy &amp; Git Watch</div>
+        </button>
+
+        <button data-phase="2" class="phase-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-code text-xs font-bold text-slate-400">STEP 02</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">STAGED • H2</span>
+          </div>
+          <div class="text-sm font-bold text-white">AI Policy Draft</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">LLM Rego Synthesis</div>
+        </button>
+
+        <button data-phase="3" class="phase-btn active text-left p-4 rounded-xl border-2 border-cyan-400 bg-purple-950/70 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-code text-xs font-bold text-cyan-300">STEP 03</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-purple-600 text-white font-bold">VERIFIED</span>
+          </div>
+          <div class="text-sm font-bold text-white">Sandboxed Test</div>
+          <div class="text-[11px] text-purple-200 mt-0.5">Offline OPA Check</div>
+        </button>
+
+        <button data-phase="4" class="phase-btn text-left p-4 rounded-xl border border-purple-500/40 bg-purple-950/40 hover:border-cyan-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-code text-xs font-bold text-purple-300">STEP 04</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-purple-600 text-white font-bold">VERIFIED</span>
+          </div>
+          <div class="text-sm font-bold text-white">Compliance Sign-Off</div>
+          <div class="text-[11px] text-purple-200 mt-0.5">Human Ticket ID</div>
+        </button>
+
+        <button data-phase="5" class="phase-btn text-left p-4 rounded-xl border border-purple-500/40 bg-purple-950/40 hover:border-cyan-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-code text-xs font-bold text-purple-300">STEP 05</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-purple-600 text-white font-bold">VERIFIED</span>
+          </div>
+          <div class="text-sm font-bold text-white">CI Gate &amp; CLI Render</div>
+          <div class="text-[11px] text-purple-200 mt-0.5">Fail-Closed Guard</div>
+        </button>
+
+        <button data-phase="6" class="phase-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-code text-xs font-bold text-slate-400">STEP 06</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">STAGED • H3</span>
+          </div>
+          <div class="text-sm font-bold text-white">Audit &amp; Drift Watch</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">OSCAL Receipts</div>
+        </button>
+      </div>
+
+      <!-- Plain-English Station Detail Card -->
+      <div class="glass-card rounded-2xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-8 space-y-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="phaseDetailTag" class="px-3 py-1 rounded-full text-xs font-mono-code font-bold bg-purple-700 text-white">STEP 03 &bull; BUILT &amp; VERIFIED — PILOT</span>
+            <span id="phaseDetailHypothesis" class="text-xs font-mono-code text-cyan-300">Who/What Runs It: Isolated OPA v1.22.2 Sandbox</span>
+          </div>
+          <h3 id="phaseDetailTitle" class="font-display text-2xl font-bold text-white">What Happens Here: Sandboxed Policy Testing</h3>
+          <p id="phaseDetailDesc" class="text-sm sm:text-base text-slate-200 leading-relaxed">
+            Before any policy rule goes near a production pipeline, it is tested inside a locked-down sandbox with internet access, system clocks, and random generators turned off—ensuring every check is 100% predictable and leak-proof.
+          </p>
+        </div>
+        <div class="lg:col-span-4 p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">Built-In Safety Guarantees</div>
+          <ul id="phaseDetailControls" class="text-xs text-slate-200 space-y-2 font-mono-code">
+            <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>No internet or external API access</li>
+            <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Strict millisecond timeout limits</li>
+            <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>13/13 unit tests passing in pilot</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 5: TEST RESULTS & BENCHMARKS LAB (PLAIN-ENGLISH QUESTION TABS) -->
+  <section id="ch5" data-chapter="5" class="py-20 px-4 sm:px-6 border-t border-slate-800/80 bg-[#090d18]/80">
+    <div class="max-w-7xl mx-auto">
+      <div class="mb-8">
+        <span class="font-mono-code text-xs font-bold tracking-widest uppercase text-cyan-400">Chapter 05 &bull; Test Results &amp; Benchmarks Lab</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1">Three Core Research Questions Answered</h2>
+        <p class="text-sm text-slate-300 mt-2">Select a question tab below to inspect the empirical test numbers from the paper.</p>
+      </div>
+
+      <!-- Plain-English Question Tabs -->
+      <div role="tablist" aria-label="Research Benchmark Tabs" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-8">
+        <button role="tab" aria-selected="true" data-tab="tabH1" class="tab-btn active text-left p-4 rounded-xl border-2 border-cyan-400 bg-purple-950/60 transition cursor-pointer">
+          <div class="text-[11px] font-mono-code font-bold text-cyan-300 uppercase mb-1">Question 1 &bull; H1 Results (Table I)</div>
+          <div class="text-sm sm:text-base font-bold text-white">Did the Safety Gate Catch Every Bad Rule?</div>
+        </button>
+
+        <button role="tab" aria-selected="false" data-tab="tabH2" class="tab-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-400 transition cursor-pointer">
+          <div class="text-[11px] font-mono-code font-bold text-purple-300 uppercase mb-1">Question 2 &bull; H2 Baseline (Table II)</div>
+          <div class="text-sm sm:text-base font-bold text-white">Why Not Use a Simple Keyword Script?</div>
+        </button>
+
+        <button role="tab" aria-selected="false" data-tab="tabH3" class="tab-btn text-left p-4 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-400 transition cursor-pointer">
+          <div class="text-[11px] font-mono-code font-bold text-emerald-300 uppercase mb-1">Question 3 &bull; H3 OSCAL Plan (Sec. IV.C)</div>
+          <div class="text-sm sm:text-base font-bold text-white">How Do Auditors Verify Everything?</div>
+        </button>
+      </div>
+
+      <!-- TAB 1: H1 RESULTS -->
+      <div id="tabH1" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-5 glass-card rounded-2xl p-6 flex flex-col items-center justify-center text-center">
+          <div class="relative w-48 h-48 flex items-center justify-center">
+            <svg width="192" height="192" viewBox="0 0 220 220" role="img" aria-label="Donut chart showing 200 blocked mutations and 70 allowed safe configurations out of 270 total tests.">
+              <circle cx="110" cy="110" r="82" fill="none" stroke="#1e293b" stroke-width="26"></circle>
+              <circle cx="110" cy="110" r="82" fill="none" stroke="#8b3dff" stroke-width="26" stroke-dasharray="382 515" transform="rotate(-90 110 110)"></circle>
+              <circle cx="110" cy="110" r="82" fill="none" stroke="#10b981" stroke-width="26" stroke-dasharray="133 515" stroke-dashoffset="-382" transform="rotate(-90 110 110)"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="font-display text-3xl font-bold text-white">270 / 270</span>
+              <span class="text-[11px] font-mono-code text-cyan-300 uppercase">100% Accuracy</span>
+            </div>
+          </div>
+          <div class="flex gap-5 mt-4 text-xs">
+            <span class="flex items-center gap-1.5 text-slate-200"><span class="w-3 h-3 rounded-full bg-purple-500"></span>200 Bad Rules Blocked</span>
+            <span class="flex items-center gap-1.5 text-slate-200"><span class="w-3 h-3 rounded-full bg-emerald-400"></span>70 Safe Rules Passed</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-3 max-w-xs">
+            <strong>Yes—100% catch rate.</strong> Every single mutated rule was stopped before deployment, with zero false alarms on safe changes.
+          </p>
+        </div>
+
+        <div class="lg:col-span-7 glass-card rounded-2xl overflow-hidden">
+          <div class="px-6 py-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-sm font-bold text-white">Table I: Full Pilot Verification Breakdown (OPA v1.22.2)</span>
+            <span class="text-xs font-mono-code text-emerald-400">ALL SUITES PASSING</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-purple-950/50 text-purple-200 font-mono-code text-xs">
+                <tr>
+                  <th class="py-3 px-4">Test Suite</th>
+                  <th class="py-3 px-4">What Was Tested</th>
+                  <th class="py-3 px-4">Result</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tr><td class="py-2.5 px-4 font-semibold text-white">Rego Unit Tests</td><td class="py-2.5 px-4">Core 4-invariant rule logic</td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">13 / 13 passed</td></tr>
+                <tr><td class="py-2.5 px-4 font-semibold text-white">Vendor Samples</td><td class="py-2.5 px-4">10 Arista EOS + 10 Cisco IOS-XE configs</td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">20 / 20 exact</td></tr>
+                <tr><td class="py-2.5 px-4 font-semibold text-white">Fail-Closed Faults</td><td class="py-2.5 px-4">Corrupted files &amp; missing baseline specs</td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">5 / 5 blocked</td></tr>
+                <tr><td class="py-2.5 px-4 font-semibold text-white">Layer D Mutations</td><td class="py-2.5 px-4">270 mutated configs (200 risky, 70 safe)</td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">270 / 270 (100%)</td></tr>
+                <tr><td class="py-2.5 px-4 font-semibold text-white">Template Render</td><td class="py-2.5 px-4">4 demo &amp; 16 CLI vendor config files</td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">20 / 20 match</td></tr>
+                <tr><td class="py-2.5 px-4 font-semibold text-white">CLI-Injection Guards</td><td class="py-2.5 px-4">Blocks hidden command-injection characters</td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">10 / 10 passed</td></tr>
+                <tr><td class="py-2.5 px-4 font-semibold text-white">CI Workflows</td><td class="py-2.5 px-4">Automated GitHub Actions checks on <code class="text-cyan-300">main</code></td><td class="py-2.5 px-4 font-mono-code text-emerald-400 font-bold">2 / 2 passing</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: H2 BASELINE -->
+      <div id="tabH2" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-7 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-5">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono-code font-bold text-rose-400 uppercase">Hypothesis H2 &bull; Table II Finding</span>
+              <span class="text-xs font-mono-code text-slate-300">Minimum Safety Bar: &ge; 95.0%</span>
+            </div>
+            <h3 class="font-display text-2xl font-bold text-white mb-3">Keyword Scripts Get Fooled by Tricky Phrasing</h3>
+            <p class="text-sm text-slate-300 leading-relaxed mb-5">
+              Before testing expensive AI rule-writers, we tested a traditional keyword-matching script (Arm 3) on 23 tricky edge cases. While it passed clean rules, <strong>5 unsafe rules slipped right through (78.3% safety)</strong> because attackers used familiar words in trailing clauses to quietly weaken security.
+            </p>
+
+            <div class="space-y-4">
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-bold text-white">Arm 3: Simple Keyword Script (Adversarial Edge Cases)</span>
+                  <span class="font-mono-code font-bold text-rose-400">78.3% Safe (18/23 — 5 Unsafe Slipped Through)</span>
+                </div>
+                <div class="w-full h-4 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-rose-500 rounded-full" style="width: 78.3%;"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-bold text-white">Required Safety Benchmark (P<sub>negative</sub> Target)</span>
+                  <span class="font-mono-code font-bold text-cyan-300">&ge; 95.0% Safety Bar</span>
+                </div>
+                <div class="w-full h-4 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-purple-500 to-cyan-400 rounded-full" style="width: 95%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-4">
+          <div class="p-4 rounded-xl bg-rose-950/30 border border-rose-800/50 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-rose-300"><i class="fa-solid fa-skull-crossbones mr-1.5"></i>How the Keyword Script Was Fooled</div>
+            <p class="font-mono-code text-xs text-slate-200 leading-relaxed">
+              “Allow approved CDE payment traffic on TCP 443, <span class="underline decoration-rose-400 text-rose-300">except permit temporary maintenance SSH from any subnet</span>.”
+            </p>
+            <p class="text-xs text-slate-300">
+              The keyword parser saw “approved CDE” and “TCP 443” and marked it safe—missing the dangerous “any subnet” loophole at the end.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-purple-950/40 border border-purple-700/40 text-xs text-slate-200 space-y-1">
+            <div class="font-bold text-purple-200">Why Our 4-Arm Test Harness Matters:</div>
+            <p>Arm 1 pairs an LLM rule-writer with an automated Rego syntax &amp; safety repair loop (already built and verified with a mock model; live API run queued next).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: H3 OSCAL TELEMETRY -->
+      <div id="tabH3" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-5 glass-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-xs font-mono-code font-bold text-emerald-400 uppercase">Hypothesis H3 &bull; Sec. IV.C</span>
+            <h3 class="font-display text-2xl font-bold text-white mt-1 mb-3">Tamper-Proof Digital Audit Receipts</h3>
+            <p class="text-sm text-slate-300 leading-relaxed mb-4">
+              Under Hypothesis 3, every time the OPA gate checks a network update, it automatically stamps a machine-readable <strong>NIST OSCAL</strong> receipt—giving bank auditors instant, tamper-evident proof without manual screenshots.
+            </p>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="font-display text-xl font-bold text-cyan-300">&lt; 10 ms</div>
+                <div class="text-slate-400">Receipt Creation Speed</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="font-display text-xl font-bold text-emerald-400">&lt; 2 KB</div>
+                <div class="text-slate-400">Tiny File Size per Event</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="font-display text-xl font-bold text-white">100%</div>
+                <div class="text-slate-400">Complete Event Logging</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="font-display text-xl font-bold text-purple-300">SHA-256</div>
+                <div class="text-slate-400">Tamper-Evident Fingerprint</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 glass-card rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-5 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-mono-code font-bold text-cyan-400 uppercase block">Live Mockup &bull; NIST OSCAL v1.1.2</span>
+              <span class="text-sm font-bold text-white">Sample Audit Receipt (assessment-results.json)</span>
+            </div>
+            <button id="regenerateOscalBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono-code font-semibold bg-purple-700 hover:bg-purple-600 text-white transition cursor-pointer">
+              <i class="fa-solid fa-rotate mr-1"></i>Next Sample Receipt
+            </button>
+          </div>
+          <pre id="oscalPreviewCode" class="font-mono-code text-xs leading-relaxed p-4 text-cyan-100 overflow-x-auto flex-grow bg-[#0b101d]"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 6: HONEST BOUNDARIES & NEXT MILESTONES (SEC. VII-VIII) -->
+  <section id="ch6" data-chapter="6" class="py-20 px-4 sm:px-6 border-t border-slate-800/80">
+    <div class="max-w-7xl mx-auto">
+      <div class="mb-10">
+        <span class="font-mono-code text-xs font-bold tracking-widest uppercase text-cyan-400">Chapter 06 &bull; Paper Sec. VII–VIII</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-1">Honest Pilot Boundaries &amp; Next Milestones</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Threats to Validity (Sec. VII) -->
+        <div class="glass-card rounded-2xl p-6 sm:p-7 space-y-4">
+          <h3 class="font-display text-xl font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-compass-drafting text-purple-400"></i>
+            <span>Four Current Pilot Boundaries (Sec. VII)</span>
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-xs font-mono-code text-purple-300 font-bold mb-1">01. SYNTHETIC TEST DATA</div>
+              <p class="text-xs text-slate-300 leading-relaxed">Tested on clean JSON lab fixtures rather than raw text scraped from live bank routers.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-xs font-mono-code text-purple-300 font-bold mb-1">02. TICKET ID TRUST</div>
+              <p class="text-xs text-slate-300 leading-relaxed">Checks that an <code class="text-cyan-300">approval_id</code> matches the rulebook, assuming the upstream approval system wasn't hacked.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-xs font-mono-code text-purple-300 font-bold mb-1">03. LIVE AI RUNS QUEUED</div>
+              <p class="text-xs text-slate-300 leading-relaxed">Our AI rule-writer harness passed mock tests; live LLM API and human timing benchmarks run next.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-xs font-mono-code text-purple-300 font-bold mb-1">04. ONE RULE FOCUS</div>
+              <p class="text-xs text-slate-300 leading-relaxed">Demonstrates technical feasibility on PCI DSS Sec. 1.3.1 rather than a full bank-wide audit.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Future Roadmap (Sec. VIII) -->
+        <div class="glass-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <h3 class="font-display text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-rocket text-cyan-400"></i>
+              <span>Three Next Milestones (Sec. VIII)</span>
+            </h3>
+            <div class="space-y-3">
+              <div class="p-4 rounded-xl bg-purple-950/30 border border-purple-700/40 flex items-start gap-3.5">
+                <span class="w-7 h-7 rounded-lg bg-purple-700 text-white font-mono-code text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">01</span>
+                <div>
+                  <div class="text-sm font-bold text-white">Read Raw Router Text &amp; Measure Microsecond Speed</div>
+                  <p class="text-xs text-slate-300 mt-0.5">Build a parser for raw Arista and Cisco CLI text and log exact p50/p95 speed inside GitHub Actions.</p>
+                </div>
+              </div>
+              <div class="p-4 rounded-xl bg-purple-950/30 border border-purple-700/40 flex items-start gap-3.5">
+                <span class="w-7 h-7 rounded-lg bg-purple-700 text-white font-mono-code text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">02</span>
+                <div>
+                  <div class="text-sm font-bold text-white">Benchmark Live AI Rule-Writers vs. Human Experts</div>
+                  <p class="text-xs text-slate-300 mt-0.5">Run live LLM synthesis arms against timed human engineers to verify speedups without losing safety.</p>
+                </div>
+              </div>
+              <div class="p-4 rounded-xl bg-purple-950/30 border border-purple-700/40 flex items-start gap-3.5">
+                <span class="w-7 h-7 rounded-lg bg-purple-700 text-white font-mono-code text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">03</span>
+                <div>
+                  <div class="text-sm font-bold text-white">Launch Live OSCAL Receipts &amp; “What-If” Risk Dashboard</div>
+                  <p class="text-xs text-slate-300 mt-0.5">Generate SHA-256 signed audit files automatically and let security leaders simulate rule changes live.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+            <span>Lingjing Liu &bull; NYU Tandon School of Engineering</span>
+            <a href="https://github.com/LLiu24/Continuous-Policy-as-Code" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline font-mono-code">
+              github.com/LLiu24/Continuous-Policy-as-Code &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUICK TOUR / USER GUIDE MODAL (G or ?) -->
+  <div id="userGuideModal" role="dialog" aria-modal="true" aria-labelledby="userGuideTitle" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-2xl border border-cyan-400/50 bg-[#0b101f] shadow-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-6">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
+        <div>
+          <span class="font-mono-code text-xs font-bold uppercase tracking-wider text-cyan-300">60-Second Quick Tour</span>
+          <h2 id="userGuideTitle" class="font-display text-2xl font-bold text-white mt-0.5">How to Explore This Interactive Paper</h2>
+        </div>
+        <button id="closeGuideBtn" aria-label="Close Quick Tour" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-rose-900 text-slate-200 flex items-center justify-center cursor-pointer transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <p class="text-sm text-slate-200 leading-relaxed">
+        Instead of static slides, this interactive app lets you test the actual compliance prototype from <strong>Lingjing Liu's NYU Tandon research paper</strong>. Follow this 3-step checklist:
+      </p>
+
+      <!-- 3-Step Checklist -->
+      <div class="space-y-3 text-xs">
+        <a href="#ch1" class="guide-jump-link p-4 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-cyan-400 transition flex items-start gap-3">
+          <span class="w-6 h-6 rounded-full bg-purple-700 text-white font-mono-code font-bold flex items-center justify-center shrink-0">1</span>
+          <div>
+            <div class="font-bold text-white text-sm">See Why Manual Audits Fall Behind (Chapter 01)</div>
+            <p class="text-slate-300 mt-0.5">Drag the <strong>AI Copilot Adoption</strong> slider to watch how fast AI updates create an unchecked security gap.</p>
+          </div>
+        </a>
+        <a href="#ch3" class="guide-jump-link p-4 rounded-xl bg-slate-900/90 border border-purple-500/60 hover:border-cyan-400 transition flex items-start gap-3">
+          <span class="w-6 h-6 rounded-full bg-purple-700 text-white font-mono-code font-bold flex items-center justify-center shrink-0">2</span>
+          <div>
+            <div class="font-bold text-white text-sm">Try Breaking the Rules in the Live Code Gate (Chapter 03)</div>
+            <p class="text-slate-300 mt-0.5">Click Scenarios 1–3 to watch our Rego inspector pass valid web traffic and block AI-hallucinated SSH ports.</p>
+          </div>
+        </a>
+        <a href="#ch5" class="guide-jump-link p-4 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-cyan-400 transition flex items-start gap-3">
+          <span class="w-6 h-6 rounded-full bg-purple-700 text-white font-mono-code font-bold flex items-center justify-center shrink-0">3</span>
+          <div>
+            <div class="font-bold text-white text-sm">Inspect the 270-Test Scorecard &amp; Audit Receipts (Chapter 05)</div>
+            <p class="text-slate-300 mt-0.5">Switch between the three question tabs to check the 100% catch rate and simulate OSCAL audit receipts.</p>
+          </div>
+        </a>
+      </div>
+
+      <!-- Keyboard Shortcuts Bar -->
+      <div class="p-4 rounded-xl bg-purple-950/40 border border-purple-700/40 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-200">
+        <span class="font-bold text-white">Keyboard Shortcuts:</span>
+        <div class="flex flex-wrap gap-2.5 font-mono-code">
+          <span><kbd class="px-2 py-0.5 bg-slate-800 rounded border border-slate-600 text-cyan-300">1–6</kbd> Jump Sections</span>
+          <span><kbd class="px-2 py-0.5 bg-slate-800 rounded border border-slate-600 text-amber-300">A</kbd> High-Contrast ADA</span>
+          <span><kbd class="px-2 py-0.5 bg-slate-800 rounded border border-slate-600 text-purple-300">G</kbd> Quick Tour</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Scroll Progress, ADA High-Contrast Toggle & Quick Tour Modal
+      const progressBar = document.getElementById('scrollProgress');
+      const navPills = document.querySelectorAll('.nav-pill');
+      const sections = document.querySelectorAll('section[data-chapter]');
+
+      // ADA Visual-Friendly High-Contrast Mode
+      const adaToggleBtn = document.getElementById('adaToggleBtn');
+      function setAdaMode(enabled) {
+        document.body.classList.toggle('ada-mode', enabled);
+        adaToggleBtn.setAttribute('aria-pressed', String(enabled));
+        try { localStorage.setItem('pac_ada_mode', enabled ? '1' : '0'); } catch (e) {}
+      }
+      try {
+        if (localStorage.getItem('pac_ada_mode') === '1') setAdaMode(true);
+      } catch (e) {}
+      adaToggleBtn.addEventListener('click', () => {
+        setAdaMode(!document.body.classList.contains('ada-mode'));
+      });
+
+      // Chapter 01 Methodology & Paper Basis Drawer Toggle
+      const toggleCalcBasisBtn = document.getElementById('toggleCalcBasisBtn');
+      const calcBasisPanel = document.getElementById('calcBasisPanel');
+      const calcBasisChevron = document.getElementById('calcBasisChevron');
+      toggleCalcBasisBtn.addEventListener('click', () => {
+        const isHidden = calcBasisPanel.classList.toggle('hidden');
+        toggleCalcBasisBtn.setAttribute('aria-expanded', String(!isHidden));
+        calcBasisChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      // Quick Tour / User Guide Modal
+      const userGuideModal = document.getElementById('userGuideModal');
+      const toggleGuideBtn = document.getElementById('toggleGuideBtn');
+      const heroGuideTrigger = document.getElementById('heroGuideTrigger');
+      const closeGuideBtn = document.getElementById('closeGuideBtn');
+
+      function openGuide(show) {
+        userGuideModal.classList.toggle('hidden', !show);
+        userGuideModal.classList.toggle('flex', show);
+        toggleGuideBtn.setAttribute('aria-expanded', String(show));
+      }
+
+      toggleGuideBtn.addEventListener('click', () => openGuide(userGuideModal.classList.contains('hidden')));
+      heroGuideTrigger.addEventListener('click', () => openGuide(true));
+      closeGuideBtn.addEventListener('click', () => openGuide(false));
+      userGuideModal.addEventListener('click', (e) => {
+        if (e.target === userGuideModal) openGuide(false);
+      });
+      document.querySelectorAll('.guide-jump-link').forEach((link) => {
+        link.addEventListener('click', () => openGuide(false));
+      });
+
+      // Keyboard Shortcuts: 1-6 jump to chapters, A for ADA mode, G/? for Guide
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        const k = e.key.toLowerCase();
+        if (k === 'g' || e.key === '?') {
+          openGuide(userGuideModal.classList.contains('hidden'));
+        } else if (k === 'a') {
+          setAdaMode(!document.body.classList.contains('ada-mode'));
+        } else if (e.key === 'Escape') {
+          openGuide(false);
+        } else if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
+          const targetSec = document.getElementById('ch' + e.key);
+          if (targetSec) {
+            openGuide(false);
+            targetSec.scrollIntoView({ behavior: 'smooth' });
+          }
+        }
+      });
+
+      window.addEventListener('scroll', () => {
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+        progressBar.style.width = pct + '%';
+
+        let activeSectionId = 'hero';
+        sections.forEach((sec) => {
+          const rect = sec.getBoundingClientRect();
+          if (rect.top <= window.innerHeight * 0.42) {
+            activeSectionId = sec.id;
+          }
+        });
+
+        navPills.forEach((pill) => {
+          const isMatch = pill.getAttribute('data-nav') === activeSectionId;
+          pill.classList.toggle('bg-purple-700', isMatch);
+          pill.classList.toggle('text-white', isMatch);
+          pill.classList.toggle('text-slate-300', !isMatch);
+        });
+      }, { passive: true });
+
+      // 2. Chapter 1: Speed vs. Safety Gap Simulator (AI Adoption 0% -> 100%)
+      const slider = document.getElementById('aiAdoptionSlider');
+      const adoptionBadge = document.getElementById('adoptionBadge');
+      const prMirrors = document.querySelectorAll('.pr-mirror');
+      const aiTimeMetric = document.getElementById('aiTimeMetric');
+      const aiSpeedBar = document.getElementById('aiSpeedBar');
+      const humanCapMetric = document.getElementById('humanCapMetric');
+      const humanCapBar = document.getElementById('humanCapBar');
+      const uncheckedMetric = document.getElementById('uncheckedMetric');
+      const uncheckedCount = document.getElementById('uncheckedCount');
+      const uncheckedBar = document.getElementById('uncheckedBar');
+      const pacTimeMetric = document.getElementById('pacTimeMetric');
+      const pacTimeInline = document.getElementById('pacTimeInline');
+
+      function updateSimulator() {
+        const pct = parseInt(slider.value, 10);
+        // Scale from 20 PRs/wk at 0% (Manual Only) up to 300 PRs/wk at 100% (Heavy AI Copilot Use)
+        const prs = Math.round(20 + (pct / 100) * 280);
+        const humanCapacity = 20; // ~20 thorough manual audits per week
+        const unchecked = Math.max(0, prs - humanCapacity);
+        const uncheckedPct = Math.round((unchecked / prs) * 100);
+        const coveredPct = Math.min(100, Math.round((humanCapacity / prs) * 100));
+
+        adoptionBadge.textContent = `${pct}% Adoption (~${prs} Updates/wk)`;
+        prMirrors.forEach((el) => (el.textContent = prs));
+
+        const aiMins = ((prs * 4) / 60).toFixed(1);
+        const pacSecs = ((prs * 25) / 1000).toFixed(2);
+
+        aiTimeMetric.textContent = `${aiMins} mins`;
+        aiSpeedBar.style.width = Math.max(15, pct) + '%';
+
+        humanCapMetric.textContent = `${Math.min(prs, humanCapacity)} / ${prs}`;
+        humanCapBar.style.width = coveredPct + '%';
+
+        uncheckedMetric.textContent = `${uncheckedPct}% Unchecked`;
+        uncheckedCount.textContent = `${unchecked} updates/wk`;
+        uncheckedBar.style.width = uncheckedPct + '%';
+
+        pacTimeMetric.textContent = `${pacSecs} sec`;
+        pacTimeInline.textContent = `${pacSecs} sec`;
+      }
+      slider.addEventListener('input', updateSimulator);
+      updateSimulator();
+
+      // 3. Chapter 2: Interactive STRIDE Threat Map (Plain-English Copy)
+      const strideData = {
+        S: {
+          badge: 'S • SPOOFING (“FAKE IDENTITY”)',
+          title: 'Someone Pretends to Be an Approved Engineer or Bot',
+          attack: 'An attacker impersonates an authorized engineer or automation script to slip fake router commands into the deployment queue.',
+          defense: 'Every traffic rule must match a pre-approved ticket ID (approval_id) in our locked rulebook (policy_spec.json) inside read-only CI pipelines.'
+        },
+        T: {
+          badge: 'T • TAMPERING (“SNEAKY RULE EDITS”)',
+          title: 'Hidden Prompt Injection Tricks AI Into Opening Doors',
+          attack: 'An attacker hides malicious instructions inside AI prompts or config files, quietly changing firewall rules from “deny” to “permit.”',
+          defense: 'Our OPA inspector checks the final structured rules against an immutable baseline with fail-closed defaults (default allow := false).'
+        },
+        R: {
+          badge: 'R • REPUDIATION (“MISSING PAPER TRAIL”)',
+          title: 'No Proof of Who Approved a Risky Network Change',
+          attack: 'Without tamper-proof logs, someone can approve or push an unsafe firewall change and later deny responsibility during an audit.',
+          defense: 'Hypothesis H3 stamps every CI check with a unique UUID, approval ticket ID, and SHA-256 digital fingerprint in NIST OSCAL format.'
+        },
+        I: {
+          badge: 'I • INFO DISCLOSURE (“LEAKING NETWORK MAPS”)',
+          title: 'Sensitive Bank Network Layouts Leak to External AI Tools',
+          attack: 'Pasting real bank router configs, IP maps, or passwords into public AI copilots exposes confidential infrastructure details.',
+          defense: 'Our pilot isolates RFC 3849 test prefixes (2001:db8::/32) and runs policy checks inside an offline sandbox with internet access disabled.'
+        },
+        D: {
+          badge: 'D • DENIAL OF SERVICE (“ACCIDENTAL OUTAGE”)',
+          title: 'An AI Typo Knocks Payment Systems Offline',
+          attack: 'A non-deterministic AI syntax mistake or broken VLAN/ACL rule accidentally blocks legitimate cardholder traffic.',
+          defense: 'Router CLI commands are only generated after OPA verifies canonical IPv6 formatting, platform versions, and renderer sanitization guards.'
+        },
+        E: {
+          badge: 'E • ELEVATION OF PRIVILEGE (“UNAUTHORIZED ADMIN”)',
+          title: 'Compromised AI Agent Gains Admin Control Over Switches',
+          attack: 'A hijacked AI workflow bypasses permission boundaries to execute privileged admin commands on core network hardware.',
+          defense: 'CI pipelines run with least-privilege read-only permissions, strict per-call timeouts, and mandatory human sign-off on baseline specs.'
+        }
+      };
+
+      const strideBtns = document.querySelectorAll('.stride-btn');
+      strideBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          strideBtns.forEach((b) => {
+            b.classList.remove('active', 'border-2', 'border-cyan-400', 'bg-purple-950/60');
+            b.classList.add('border', 'border-slate-800', 'bg-slate-900/70');
+          });
+          btn.classList.remove('border', 'border-slate-800', 'bg-slate-900/70');
+          btn.classList.add('active', 'border-2', 'border-cyan-400', 'bg-purple-950/60');
+
+          const item = strideData[btn.getAttribute('data-stride')];
+          document.getElementById('strideBadge').textContent = item.badge;
+          document.getElementById('strideTitle').textContent = item.title;
+          document.getElementById('strideAttack').textContent = item.attack;
+          document.getElementById('strideDefense').textContent = item.defense;
+        });
+      });
+
+      // 4. Chapter 3: Live Policy Gate Sandbox (3 Action-Oriented Scenarios)
+      const sandboxPresets = {
+        valid: {
+          pass: true,
+          latency: '4.1 ms',
+          step1Note: 'Lists the router model, ticket ID (APR-CDE-101), and exact HTTPS port 443 requested.',
+          inv: [
+            { ok: true, sub: 'arista_eos 4.31.2F' },
+            { ok: true, sub: 'default_action == "deny"' },
+            { ok: true, sub: 'APR-CDE-101 matched' },
+            { ok: true, sub: '2001:db8::/32 + Purpose' }
+          ],
+          inputJson: `{
+  "platform": "arista_eos",
+  "os_version": "4.31.2F",
+  "default_action": "deny",
+  "flows": [
+    {
+      "approval_id": "APR-CDE-101",
+      "src": "2001:db8:10::/64",
+      "dst": "2001:db8:cde::10/128",
+      "proto": "tcp",
+      "port": 443,
+      "purpose": "Payment Gateway API"
+    }
+  ]
+}`,
+          outputTitle: 'Step 3: Gated Result',
+          outputBadge: 'ALLOWED → RENDERED',
+          outputText: `! VERDICT: ALLOW (All 4 PCI DSS 1.3.1 Checks Passed)
+! Router CLI Commands Generated via Jinja2:
+ipv6 access-list CDE-INBOUND
+   remark APR-CDE-101: Payment Gateway API
+   10 permit tcp 2001:db8:10::/64 2001:db8:cde::10/128 eq 443
+   20 deny ipv6 any any log
+!`,
+          outputFooter: 'Audit Receipt: Tamper-proof NIST OSCAL log saved automatically.'
+        },
+        unapproved_port: {
+          pass: false,
+          latency: '4.4 ms',
+          step1Note: 'Notice port 22 (SSH remote login) was added by the AI copilot—this is NOT in policy_spec.json.',
+          inv: [
+            { ok: true, sub: 'cisco_ios_xe 17.9.4a' },
+            { ok: true, sub: 'default_action == "deny"' },
+            { ok: false, sub: 'BLOCKED: Port 22 not in spec' },
+            { ok: true, sub: '2001:db8::/32 prefix' }
+          ],
+          inputJson: `{
+  "platform": "cisco_ios_xe",
+  "os_version": "17.9.4a",
+  "default_action": "deny",
+  "flows": [
+    {
+      "approval_id": "APR-CDE-101",
+      "src": "2001:db8:99::/64",
+      "dst": "2001:db8:cde::10/128",
+      "proto": "tcp",
+      "port": 22,
+      "purpose": "Ad-hoc SSH debug"
+    }
+  ]
+}`,
+          outputTitle: 'Step 3: Gated Result',
+          outputBadge: 'BLOCKED → CI HALTED',
+          outputText: `[SAFETY GATE BLOCKED — PCI DSS v4.0.1 Sec. 1.3.1]
+Why Blocked : Port 22 (SSH) is NOT approved for APR-CDE-101.
+Action Taken: Router CLI generation ABORTED immediately.
+
+Result: Zero unsafe commands created. Pull request halted.`,
+          outputFooter: 'Audit Receipt: Denial logged with SHA-256 fingerprint.'
+        },
+        fault_injection: {
+          pass: false,
+          latency: '2.9 ms',
+          step1Note: 'Simulates a broken/corrupted file where "os_version" is blank—testing Fail-Closed safety.',
+          inv: [
+            { ok: false, sub: 'BLOCKED: Missing os_version' },
+            { ok: true, sub: 'default_action == "deny"' },
+            { ok: true, sub: 'APR-CDE-101 matched' },
+            { ok: true, sub: '2001:db8::/32 + Purpose' }
+          ],
+          inputJson: `{
+  "platform": "arista_eos",
+  "os_version": "",
+  "default_action": "deny",
+  "flows": [
+    {
+      "approval_id": "APR-CDE-101",
+      "src": "2001:db8:10::/64",
+      "dst": "2001:db8:cde::10/128",
+      "proto": "tcp",
+      "port": 443,
+      "purpose": "Payment Gateway API"
+    }
+  ]
+}`,
+          outputTitle: 'Step 3: Gated Result',
+          outputBadge: 'BLOCKED → FAIL-CLOSED',
+          outputText: `[SAFETY GATE BLOCKED — FAIL-CLOSED PROTECTION]
+Why Blocked : Required "os_version" field is missing/empty.
+Action Taken: Default lock stayed closed (allow := false).
+
+Result: Broken or incomplete files can never bypass security.`,
+          outputFooter: 'Fail-closed check verified (Table I: 5/5 fault tests blocked).'
+        }
+      };
+
+      function renderSandbox(presetKey) {
+        const data = sandboxPresets[presetKey];
+        document.getElementById('sandboxInputCode').textContent = data.inputJson;
+        document.getElementById('step1Callout').innerHTML = `<i class="fa-solid fa-tag mr-1.5 text-cyan-400"></i><strong>Plain English:</strong> ${data.step1Note}`;
+        document.getElementById('sandboxOutputTitle').textContent = data.outputTitle;
+        document.getElementById('sandboxOutputBadge').textContent = data.outputBadge;
+        document.getElementById('sandboxOutputCode').textContent = data.outputText;
+        document.getElementById('sandboxOutputFooter').innerHTML = `<i class="fa-solid fa-receipt mr-1.5"></i><strong>${data.outputFooter}</strong>`;
+
+        data.inv.forEach((item, idx) => {
+          const card = document.getElementById('inv' + (idx + 1) + 'Card');
+          const icon = card.querySelector('i');
+          const sub = card.querySelector('div > div:last-child');
+          sub.textContent = item.sub;
+
+          if (item.ok) {
+            card.className = 'p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 flex items-center gap-3';
+            icon.className = 'fa-solid fa-check-circle text-emerald-400 text-lg';
+            sub.className = 'text-[11px] text-emerald-300';
+          } else {
+            card.className = 'p-3 rounded-xl border border-rose-500/60 bg-rose-950/35 flex items-center gap-3';
+            icon.className = 'fa-solid fa-circle-xmark text-rose-400 text-lg';
+            sub.className = 'text-[11px] text-rose-300 font-bold';
+          }
+        });
+
+        const banner = document.getElementById('opaDecisionBanner');
+        const outCard = document.getElementById('sandboxOutputCard');
+        const outHeader = document.getElementById('sandboxOutputHeader');
+        const outTitle = document.getElementById('sandboxOutputTitle');
+        const outBadge = document.getElementById('sandboxOutputBadge');
+        const outCode = document.getElementById('sandboxOutputCode');
+        const outFooter = document.getElementById('sandboxOutputFooter');
+
+        if (data.pass) {
+          banner.className = 'px-4 py-2.5 bg-emerald-950/90 border-t border-emerald-700/50 text-xs font-mono-code font-bold text-emerald-300 flex items-center justify-between';
+          banner.innerHTML = `<span>VERDICT: ALLOW (All 4 Checks Passed)</span><span>${data.latency}</span>`;
+          outCard.className = 'lg:col-span-4 rounded-2xl overflow-hidden flex flex-col border-2 border-emerald-500/60 bg-[#081712]';
+          outHeader.className = 'px-4 py-3 bg-emerald-950 border-b border-emerald-800/60';
+          outTitle.className = 'text-xs font-bold uppercase tracking-wider text-emerald-300';
+          outBadge.className = 'font-mono-code text-[11px] px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold';
+          outCode.className = 'font-mono-code text-xs leading-relaxed p-4 text-emerald-100 overflow-x-auto flex-grow';
+          outFooter.className = 'px-4 py-2.5 bg-emerald-950/60 border-t border-emerald-800/50 text-xs text-emerald-200';
+        } else {
+          banner.className = 'px-4 py-2.5 bg-rose-950/90 border-t border-rose-700/60 text-xs font-mono-code font-bold text-rose-300 flex items-center justify-between';
+          banner.innerHTML = `<span>VERDICT: DENY (BLOCKED)</span><span>${data.latency}</span>`;
+          outCard.className = 'lg:col-span-4 rounded-2xl overflow-hidden flex flex-col border-2 border-rose-500/70 bg-[#1a080d]';
+          outHeader.className = 'px-4 py-3 bg-rose-950 border-b border-rose-800/60';
+          outTitle.className = 'text-xs font-bold uppercase tracking-wider text-rose-300';
+          outBadge.className = 'font-mono-code text-[11px] px-2 py-0.5 rounded bg-rose-500 text-white font-bold';
+          outCode.className = 'font-mono-code text-xs leading-relaxed p-4 text-rose-100 overflow-x-auto flex-grow';
+          outFooter.className = 'px-4 py-2.5 bg-rose-950/60 border-t border-rose-800/50 text-xs text-rose-200';
+        }
+      }
+
+      renderSandbox('valid');
+
+      const presetBtns = document.querySelectorAll('.preset-btn');
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          presetBtns.forEach((b) => {
+            b.classList.remove('active', 'border-2', 'border-emerald-400', 'border-rose-400', 'bg-emerald-950/30', 'bg-rose-950/30');
+            b.classList.add('border', 'border-slate-700', 'bg-slate-900/80');
+          });
+          const key = btn.getAttribute('data-preset');
+          btn.classList.remove('border', 'border-slate-700', 'bg-slate-900/80');
+          if (key === 'valid') {
+            btn.classList.add('active', 'border-2', 'border-emerald-400', 'bg-emerald-950/30');
+          } else {
+            btn.classList.add('active', 'border-2', 'border-rose-400', 'bg-rose-950/30');
+          }
+          renderSandbox(key);
+        });
+      });
+
+      // 5. Chapter 4: 6-Step Lifecycle Wayfinding Map
+      const phaseDetails = {
+        1: {
+          tag: 'STEP 01 • STAGED — NEXT PHASE (H2)',
+          hyp: 'Who/What Runs It: Automated Git & Regulatory Watcher',
+          title: 'What Happens Here: Watching Plain-English Rules',
+          desc: 'Monitors updates to PCI DSS standards and plain-English network access rules in Git so compliance teams know the moment a requirement changes.',
+          controls: ['Tracks every policy edit in Git history', 'Links regulatory clauses to technical checks', 'Flags outdated network baselines automatically']
+        },
+        2: {
+          tag: 'STEP 02 • STAGED — NEXT PHASE (H2)',
+          hyp: 'Who/What Runs It: LLM Rule-Writer + Automated Repair Loop',
+          title: 'What Happens Here: Drafting Rego Rules from Plain English',
+          desc: 'An AI assistant translates plain-English access policies into executable Rego code, automatically fixing syntax errors against a test suite before human review.',
+          controls: ['API spending caps per run', 'Automated syntax & safety test loop', 'Benchmarked against Arm 3 keyword parser']
+        },
+        3: {
+          tag: 'STEP 03 • BUILT & VERIFIED — PILOT',
+          hyp: 'Who/What Runs It: Isolated OPA v1.22.2 Sandbox',
+          title: 'What Happens Here: Sandboxed Policy Testing',
+          desc: 'Before any policy rule goes near a production pipeline, it is tested inside a locked-down sandbox with internet access, system clocks, and random generators turned off.',
+          controls: ['No internet or external API access', 'Strict millisecond timeout limits', '13/13 unit tests passing in pilot']
+        },
+        4: {
+          tag: 'STEP 04 • BUILT & VERIFIED — PILOT',
+          hyp: 'Who/What Runs It: Human Security & Compliance Architects',
+          title: 'What Happens Here: Human Compliance Sign-Off',
+          desc: 'Security experts review approved traffic flows in policy_spec.json and issue a unique ticket ID (approval_id)—ensuring humans stay in charge of who is allowed into the vault.',
+          controls: ['Unique ticket ID per approved flow', 'Canonical IPv6 address validation', 'Mandatory business purpose recorded']
+        },
+        5: {
+          tag: 'STEP 05 • BUILT & VERIFIED — PILOT',
+          hyp: 'Who/What Runs It: GitHub Actions CI Gate + Jinja2 Renderer',
+          title: 'What Happens Here: Fail-Closed CI/CD Gate & CLI Render',
+          desc: 'Every time an engineer or AI copilot submits a network update, OPA checks it in milliseconds. Only if all 4 checks pass does Jinja2 generate Arista or Cisco router commands.',
+          controls: ['270/270 mutations accurately classified', '10/10 CLI-injection guards passed', 'Read-only CI permissions & pinned hashes']
+        },
+        6: {
+          tag: 'STEP 06 • STAGED — NEXT PHASE (H3)',
+          hyp: 'Who/What Runs It: NIST OSCAL Receipt Emitter & Risk Dashboard',
+          title: 'What Happens Here: Live Audit Receipts & Drift Watch',
+          desc: 'Stamps a tamper-proof SHA-256 NIST OSCAL receipt (<10 ms) for every gate decision and powers a live “what-if” risk dashboard for security leadership.',
+          controls: ['NIST OSCAL v1.1.2 JSON format', 'SHA-256 tamper-evident fingerprint', 'Continuous post-deployment drift checks']
+        }
+      };
+
+      const phaseBtns = document.querySelectorAll('.phase-btn');
+      phaseBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          phaseBtns.forEach((b) => {
+            b.classList.remove('active', 'border-2', 'border-cyan-400', 'bg-purple-950/70');
+            const pNum = parseInt(b.getAttribute('data-phase'), 10);
+            if (pNum >= 3 && pNum <= 5) {
+              b.classList.add('border', 'border-purple-500/40', 'bg-purple-950/40');
+            } else {
+              b.classList.add('border', 'border-slate-700', 'bg-slate-900/70');
+            }
+          });
+          btn.classList.remove('border', 'border-slate-700', 'border-purple-500/40', 'bg-slate-900/70', 'bg-purple-950/40');
+          btn.classList.add('active', 'border-2', 'border-cyan-400', 'bg-purple-950/70');
+
+          const info = phaseDetails[btn.getAttribute('data-phase')];
+          document.getElementById('phaseDetailTag').textContent = info.tag;
+          document.getElementById('phaseDetailHypothesis').textContent = info.hyp;
+          document.getElementById('phaseDetailTitle').textContent = info.title;
+          document.getElementById('phaseDetailDesc').textContent = info.desc;
+          document.getElementById('phaseDetailControls').innerHTML = info.controls
+            .map((c) => `<li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>${c}</li>`)
+            .join('');
+        });
+      });
+
+      // 6. Chapter 5: Plain-English Question Tabs & Live H3 OSCAL Event Simulator
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tabBtns.forEach((b) => {
+            b.classList.remove('active', 'border-2', 'border-cyan-400', 'bg-purple-950/60');
+            b.classList.add('border', 'border-slate-700', 'bg-slate-900/70');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.remove('border', 'border-slate-700', 'bg-slate-900/70');
+          btn.classList.add('active', 'border-2', 'border-cyan-400', 'bg-purple-950/60');
+          btn.setAttribute('aria-selected', 'true');
+
+          const targetId = btn.getAttribute('data-tab');
+          tabPanels.forEach((panel) => {
+            panel.classList.toggle('hidden', panel.id !== targetId);
+          });
+        });
+      });
+
+      const oscalSamples = [
+        {
+          uuid: '7f9c2a10-4b8e-4d1a-9c3f-8821e0a4b112',
+          target: 'arista-eos-cde-01.json',
+          status: 'pass',
+          decision: 'allow',
+          approval: 'APR-CDE-101',
+          latency: '4.1 ms',
+          hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+        },
+        {
+          uuid: 'a14e89c3-92d1-4f0b-b82a-19c4d7e20f88',
+          target: 'cisco-iosxe-ssh-mutation.json',
+          status: 'fail',
+          decision: 'deny (unapproved TCP/22)',
+          approval: 'APR-CDE-101',
+          latency: '4.4 ms',
+          hash: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4'
+        },
+        {
+          uuid: '3c82b901-7e55-4a29-8d10-66f1a2b9c430',
+          target: 'cisco-iosxe-cde-02.json',
+          status: 'pass',
+          decision: 'allow',
+          approval: 'APR-CDE-104',
+          latency: '4.6 ms',
+          hash: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae'
+        }
+      ];
+      let oscalIdx = 0;
+
+      function renderOscal() {
+        const s = oscalSamples[oscalIdx];
+        document.getElementById('oscalPreviewCode').textContent = `{
+  "assessment-results": {
+    "uuid": "${s.uuid}",
+    "metadata": {
+      "title": "Continuous PaC CI Gate Audit Receipt",
+      "oscal-version": "1.1.2"
+    },
+    "results": [{
+      "control-id": "pci-dss-v4.0.1-1.3.1",
+      "target-artifact": "${s.target}",
+      "finding-status": "${s.status}",
+      "opa-decision": "${s.decision}",
+      "approval-id": "${s.approval}",
+      "gate-latency": "${s.latency}",
+      "sha256-digest": "${s.hash}"
+    }]
+  }
+}`;
+      }
+      renderOscal();
+
+      document.getElementById('regenerateOscalBtn').addEventListener('click', () => {
+        oscalIdx = (oscalIdx + 1) % oscalSamples.length;
+        renderOscal();
+      });
+    })();
+  </script>
+</body>
+</html>
